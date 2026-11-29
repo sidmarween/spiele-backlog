@@ -119,6 +119,8 @@ data class Hit(
     val enTitle: String = "",
     val deTitle: String = "",
     val cover: String = "",
+    /** Kurzbeschreibung aus Wikipedia (deutsch, sonst englisch) */
+    val summary: String = "",
 )
 
 data class NewsItem(

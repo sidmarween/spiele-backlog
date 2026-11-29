@@ -116,8 +116,10 @@ fun UpcomingScreen(vm: AppViewModel) {
 
     adding?.let { h ->
         val future = h.release > now
-        AddDialog(h.title, vm.defaultPlatform(h), if (future) Status.WISHLIST else Status.BACKLOG,
-            onDismiss = { adding = null }) { s, p -> vm.addHit(h, s, p) }
+        GamePreviewSheet(h, games.firstOrNull { it.wd == h.wd }, vm.defaultPlatform(h),
+            if (future) Status.WISHLIST else Status.BACKLOG,
+            onDismiss = { adding = null }, onAdd = { s, p -> vm.addHit(h, s, p) },
+            onOpen = { g -> adding = null; vm.openGame.value = g.id })
     }
 }
 
@@ -125,5 +127,5 @@ fun UpcomingScreen(vm: AppViewModel) {
 private fun UpcomingRow(u: GameData.Upcoming, have: Status?, onClick: () -> Unit) {
     val h = u.hit
     val date = GameData.fmtRelease(h.release, h.releasePrec)
-    HitRow(h.copy(developer = date, genres = emptyList(), year = 0, platforms = u.tags), have, onClick)
+    HitRow(h.copy(platforms = u.tags), have, subtitle = "📅 $date", onClick = onClick)
 }

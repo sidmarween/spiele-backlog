@@ -10,13 +10,25 @@ import java.util.Locale
 
 /** VR- und PlayStation-News aus RSS-Feeds sowie der QuestPorts-Katalog. */
 object News {
-    data class Feed(val name: String, val url: String, val vrOnly: Boolean)
+    /** Mehrere Adressen pro Quelle: die erste, die klappt, wird genommen. */
+    data class Feed(val name: String, val urls: List<String>)
 
     val feeds = listOf(
-        Feed("MIXED", "https://mixed-news.com/feed/", false),
-        Feed("UploadVR", "https://www.uploadvr.com/rss/", false),
-        Feed("PlayStation Blog", "https://blog.de.playstation.com/feed/", false),
+        Feed("MIXED", listOf("https://mixed.de/feed/", "https://mixed-news.com/de/feed/", "https://mixed-news.com/feed/")),
+        Feed("UploadVR", listOf("https://www.uploadvr.com/rss/")),
+        Feed("PlayStation Blog", listOf("https://blog.de.playstation.com/feed/")),
     )
+
+    private suspend fun fetchFeed(f: Feed): String {
+        var last: Exception? = null
+        for (u in f.urls) {
+            try {
+                val xml = Net.get(u, "application/rss+xml, application/xml, text/xml", ua = Net.BROWSER_UA)
+                if (xml.contains("<item") || xml.contains("<entry")) return xml
+            } catch (e: Exception) { last = e }
+        }
+        throw last ?: java.io.IOException("Kein Feed gefunden")
+    }
 
     class Result(val items: List<NewsItem>, val failed: List<String>)
 
@@ -24,8 +36,8 @@ object News {
         val parts = feeds.map { f ->
             async {
                 f.name to runCatching {
-                    parse(f.name, Net.cached(ctx, "feed_" + f.name.filter { it.isLetter() }, 2L * 3600_000, force) {
-                        Net.get(f.url, "application/rss+xml, application/xml, text/xml")
+                    parse(f.name, Net.cached(ctx, "feed2_" + f.name.filter { it.isLetter() }, 2L * 3600_000, force) {
+                        fetchFeed(f)
                     })
                 }
             }
@@ -72,14 +84,14 @@ object News {
             }.let { clean(it) }
             val desc = tag(b, "description").ifBlank { tag(b, "summary") }
             val content = tag(b, "content:encoded").ifBlank { tag(b, "content") }
+            val html = (desc + content).replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
             val image = listOf(
-                Regex("<media:content[^>]+url=\"([^\"]+)\"").find(b)?.groupValues?.get(1),
-                Regex("<media:thumbnail[^>]+url=\"([^\"]+)\"").find(b)?.groupValues?.get(1),
-                Regex("<enclosure[^>]+url=\"([^\"]+)\"[^>]*type=\"image").find(b)?.groupValues?.get(1),
-                Regex("<img[^>]+src=\"([^\"]+)\"").find(
-                    (desc + content).replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-                )?.groupValues?.get(1),
-            ).firstOrNull { !it.isNullOrBlank() }?.replace("&amp;", "&") ?: ""
+                Regex("<media:content[^>]+url=[\"']([^\"']+)[\"']").find(b)?.groupValues?.get(1),
+                Regex("<media:thumbnail[^>]+url=[\"']([^\"']+)[\"']").find(b)?.groupValues?.get(1),
+                Regex("<enclosure[^>]+url=[\"']([^\"']+)[\"'][^>]*type=[\"']image").find(b)?.groupValues?.get(1),
+                Regex("<img[^>]+(?:data-src|data-lazy-src)=[\"'](https?://[^\"']+)[\"']").find(html)?.groupValues?.get(1),
+                Regex("<img[^>]+src=[\"'](https?://[^\"']+)[\"']").find(html)?.groupValues?.get(1),
+            ).firstOrNull { !it.isNullOrBlank() }?.replace("&amp;", "&")?.trim() ?: ""
             NewsItem(
                 source = source,
                 title = title,

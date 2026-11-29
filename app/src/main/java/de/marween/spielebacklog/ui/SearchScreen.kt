@@ -100,24 +100,29 @@ fun SearchScreen(vm: AppViewModel) {
     }
 
     adding?.let { h ->
-        AddDialog(h.title, vm.defaultPlatform(h), onDismiss = { adding = null }) { s, p -> vm.addHit(h, s, p) }
+        GamePreviewSheet(h, games.firstOrNull { it.wd == h.wd }, vm.defaultPlatform(h),
+            if (h.release > System.currentTimeMillis()) Status.WISHLIST else Status.BACKLOG,
+            onDismiss = { adding = null }, onAdd = { s, p -> vm.addHit(h, s, p) },
+            onOpen = { g -> adding = null; vm.openGame.value = g.id })
     }
     if (manual) ManualDialog(q, onDismiss = { manual = false }) { title, s, p -> vm.addManual(title, p, s) }
 }
 
 @Composable
-fun HitRow(h: Hit, have: Status?, onClick: () -> Unit) {
+fun HitRow(h: Hit, have: Status?, subtitle: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Cover(h.cover, h.title, Modifier.width(54.dp).height(72.dp))
+        Cover(h.cover, h.title, Modifier.width(66.dp).height(88.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(h.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val meta = listOfNotNull(h.year.takeIf { it > 0 }?.toString(), h.developer.ifBlank { null }, h.genres.firstOrNull()).joinToString(" · ")
-            if (meta.isNotEmpty()) Text(meta, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val meta = subtitle ?: listOfNotNull(h.year.takeIf { it > 0 }?.toString(), h.developer.ifBlank { null }, h.genres.firstOrNull()).joinToString(" · ")
+            if (meta.isNotEmpty()) Text(meta, color = if (subtitle != null) Gold else Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val about = h.summary.ifBlank { h.desc }
+            if (about.isNotBlank()) GermanText(about, color = Muted, fontSize = 12.sp, maxLines = 2)
             if (h.platforms.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 h.platforms.take(5).forEach { Badge(it, platformColor(it)) }
             }

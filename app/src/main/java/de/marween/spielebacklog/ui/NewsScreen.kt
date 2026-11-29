@@ -122,9 +122,11 @@ private fun NewsCard(n: NewsItem, isNew: Boolean, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
     ) {
-        if (n.image.isNotBlank()) {
+        var failed by remember(n.image) { mutableStateOf(false) }
+        if (n.image.isNotBlank() && !failed) {
             AsyncImage(model = n.image, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(2f))
+                onError = { failed = true },
+                modifier = Modifier.fillMaxWidth().aspectRatio(2f).background(CardHigh))
         }
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

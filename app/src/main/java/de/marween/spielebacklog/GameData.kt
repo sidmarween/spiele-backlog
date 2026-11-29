@@ -170,18 +170,26 @@ object GameData {
                 enTitle = a.enT, deTitle = a.deT,
             )
         }
-        val covers = covers(list.map { it.enTitle }.filter { it.isNotBlank() })
-        return list.map { h -> h.copy(cover = covers[h.enTitle] ?: "") }
+        return enrich(ctx, list)
     }
 
-    /** Cover-Bilder aus der englischen Wikipedia (Titel → Bild-URL). */
-    suspend fun covers(titles: List<String>): Map<String, String> {
-        val out = HashMap<String, String>()
-        for (chunk in titles.distinct().chunked(45)) {
+    data class WikiInfo(val image: String, val text: String)
+
+    /**
+     * Cover und Einleitungstext aus Wikipedia für viele Titel auf einmal.
+     * pilicense=any ist wichtig: Spiele-Cover sind nicht frei lizenziert und fehlen sonst.
+     */
+    suspend fun wiki(ctx: Context?, lang: String, titles: List<String>): Map<String, WikiInfo> {
+        val out = HashMap<String, WikiInfo>()
+        for (chunk in titles.filter { it.isNotBlank() }.distinct().chunked(20)) {
             runCatching {
-                val url = "https://en.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageimages" +
-                    "&piprop=thumbnail&pithumbsize=400&titles=" + Net.enc(chunk.joinToString("|"))
-                val q = JSONObject(Net.get(url, "application/json")).optJSONObject("query") ?: return@runCatching
+                val url = "https://$lang.wikipedia.org/w/api.php?action=query&format=json&redirects=1" +
+                    "&prop=pageimages%7Cextracts&piprop=thumbnail&pithumbsize=500&pilicense=any&pilimit=20" +
+                    "&exintro=1&explaintext=1&exsentences=4&exlimit=20&titles=" + Net.enc(chunk.joinToString("|"))
+                val txt = if (ctx != null) Net.cached(ctx, "wiki_${lang}_" + Integer.toHexString(url.hashCode()), 3L * 86400_000) {
+                    Net.get(url, "application/json")
+                } else Net.get(url, "application/json")
+                val q = JSONObject(txt).optJSONObject("query") ?: return@runCatching
                 val back = HashMap<String, String>() // neuer Titel -> ursprünglicher
                 listOf("normalized", "redirects").forEach { k ->
                     q.optJSONArray(k)?.let { a ->
@@ -194,13 +202,28 @@ object GameData {
                 val pages = q.optJSONObject("pages") ?: return@runCatching
                 for (key in pages.keys()) {
                     val p = pages.getJSONObject(key)
-                    val src = p.optJSONObject("thumbnail")?.optString("source") ?: continue
+                    val src = p.optJSONObject("thumbnail")?.optString("source") ?: ""
+                    val ex = p.optString("extract").trim()
+                    if (src.isBlank() && ex.isBlank()) continue
                     val t = p.optString("title")
-                    out[back[t] ?: t] = src
+                    out[back[t] ?: t] = WikiInfo(src, ex)
                 }
             }
         }
         return out
+    }
+
+    /** Cover + Beschreibung an Treffer hängen (englisches Cover, deutscher Text bevorzugt). */
+    suspend fun enrich(ctx: Context?, hits: List<Hit>): List<Hit> {
+        val en = wiki(ctx, "en", hits.map { it.enTitle })
+        val de = wiki(ctx, "de", hits.map { it.deTitle })
+        return hits.map { h ->
+            val e = en[h.enTitle]; val d = de[h.deTitle]
+            h.copy(
+                cover = h.cover.ifBlank { e?.image?.ifBlank { null } ?: d?.image ?: "" },
+                summary = h.summary.ifBlank { d?.text?.ifBlank { null } ?: e?.text ?: "" },
+            )
+        }
     }
 
     data class Summary(val text: String, val image: String, val url: String)
@@ -236,18 +259,20 @@ object GameData {
         val to = iso.format(java.util.Date(now + 730L * 86400_000)).substring(0, 10) + "T00:00:00Z"
         val values = pf.all.joinToString(" ") { "wd:$it" }
         val q = """
-            SELECT ?i ?iLabel ?pf ?d ?prec ?q ?t WHERE {
+            SELECT ?i ?iLabel ?pf ?d ?prec ?q ?t ?dt ?desc WHERE {
               VALUES ?pf { $values }
               ?i wdt:P400 ?pf ; p:P577 ?s .
               ?s psv:P577 [ wikibase:timeValue ?d ; wikibase:timePrecision ?prec ] .
               FILTER(?d >= "$from"^^xsd:dateTime && ?d < "$to"^^xsd:dateTime)
               OPTIONAL { ?s pq:P400 ?q }
               OPTIONAL { ?a schema:about ?i ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t }
+              OPTIONAL { ?b schema:about ?i ; schema:isPartOf <https://de.wikipedia.org/> ; schema:name ?dt }
+              OPTIONAL { ?i schema:description ?desc FILTER(LANG(?desc) = "de") }
               SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en". }
             }
         """.trimIndent()
         val r = rows(ctx, q, "upcoming", 12L * 3600_000, force)
-        class Acc { var title = ""; var en = ""; val tags = LinkedHashSet<String>()
+        class Acc { var title = ""; var en = ""; var de = ""; var desc = ""; val tags = LinkedHashSet<String>()
             var best = 0L; var bestPrec = 0; var bestQualified = false; var otherOnly = true }
         val acc = LinkedHashMap<String, Acc>()
         for (k in 0 until r.length()) {
@@ -258,6 +283,8 @@ object GameData {
             val a = acc.getOrPut(id) { Acc() }
             a.title = label
             if (o.v("t").isNotBlank()) a.en = o.v("t")
+            if (o.v("dt").isNotBlank()) a.de = o.v("dt")
+            if (o.v("desc").isNotBlank()) a.desc = o.v("desc")
             pf.tag(qid(o.v("pf")))?.let { a.tags += it }
             val d = parseDate(o.v("d")); val prec = o.v("prec").toIntOrNull() ?: 0
             val qual = o.v("q").takeIf { it.isNotBlank() }?.let { qid(it) }
@@ -273,13 +300,13 @@ object GameData {
         val list = acc.filter { !it.value.otherOnly && it.value.best > 0 }.map { (id, a) ->
             val cal = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = a.best }
             Upcoming(
-                Hit(wd = id, title = a.title, year = cal.get(java.util.Calendar.YEAR), release = a.best,
-                    releasePrec = a.bestPrec, enTitle = a.en, platforms = a.tags.toList()),
+                Hit(wd = id, title = a.title, desc = a.desc, year = cal.get(java.util.Calendar.YEAR), release = a.best,
+                    releasePrec = a.bestPrec, enTitle = a.en, deTitle = a.de, platforms = a.tags.toList()),
                 a.tags.toList()
             )
         }
-        val covers = covers(list.map { it.hit.enTitle }.filter { it.isNotBlank() })
-        return list.map { it.copy(hit = it.hit.copy(cover = covers[it.hit.enTitle] ?: "")) }.sortedBy { it.hit.release }
+        val enriched = enrich(ctx, list.map { it.hit }).associateBy { it.wd }
+        return list.map { it.copy(hit = enriched[it.hit.wd] ?: it.hit) }.sortedBy { it.hit.release }
     }
 
     /** Aktuelle Termine für Spiele aus der eigenen Liste nachschlagen (für Erinnerungen). */
