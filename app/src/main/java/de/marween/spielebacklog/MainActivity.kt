@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        German.init(this)
+        German.warmUp()
         intent?.takeIf { it.hasExtra("tab") }?.let { tab.intValue = it.getIntExtra("tab", 0) }
         if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
         ReleaseWorker.schedule(this)

@@ -125,7 +125,8 @@ object GameData {
         val r = rows(null, q)
         class Acc {
             var de = ""; var en = ""; val types = HashSet<String>(); var date = 0L; var prec = 0
-            val pfs = LinkedHashSet<String>(); val genresDe = LinkedHashMap<String, String>(); val devs = LinkedHashMap<String, String>()
+            val pfs = LinkedHashSet<String>(); val genresDe = LinkedHashMap<String, String>(); val genreLang = HashMap<String, String>()
+            val devs = LinkedHashMap<String, String>()
             var enT = ""; var deT = ""
         }
         val acc = LinkedHashMap<String, Acc>()
@@ -142,7 +143,7 @@ object GameData {
                     if (t > 0 && (a.date == 0L || t < a.date)) { a.date = t; a.prec = p }
                 }
                 "pf" -> shortPlatform(l)?.let { a.pfs += it }
-                "genre" -> { val key = qid(v); if (o.lang("l") == "de" || key !in a.genresDe) a.genresDe[key] = l }
+                "genre" -> { val key = qid(v); if (o.lang("l") == "de" || key !in a.genresDe) { a.genresDe[key] = l; a.genreLang[key] = o.lang("l") } }
                 "dev" -> { val key = qid(v); if (o.lang("l") == "de" || key !in a.devs) a.devs[key] = l }
                 "en" -> a.enT = l
                 "de" -> a.deT = l
@@ -160,7 +161,10 @@ object GameData {
                 wd = id, title = title, desc = desc,
                 year = if (a.date > 0) cal.get(java.util.Calendar.YEAR) else 0,
                 release = a.date, releasePrec = a.prec,
-                genres = a.genresDe.values.take(3).map { it.replaceFirstChar { c -> c.uppercase() } },
+                genres = a.genresDe.entries.take(3).map { (k, label) ->
+                    (if (a.genreLang[k] == "en") German.quick(label) else label)
+                        .replaceFirstChar { c -> c.uppercase() }
+                },
                 developer = a.devs.values.firstOrNull() ?: "",
                 platforms = a.pfs.toList().sortedBy { listOf("PS5", "PSVR2", "Quest", "PSVR", "PS4", "PC VR", "PC", "Xbox", "Switch").indexOf(it) },
                 enTitle = a.enT, deTitle = a.deT,

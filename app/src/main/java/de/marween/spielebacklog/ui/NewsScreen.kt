@@ -132,8 +132,8 @@ private fun NewsCard(n: NewsItem, isNew: Boolean, onClick: () -> Unit) {
                 if (isNew) Badge("NEU", Gold)
                 if (n.date > 0) Text(DateUtils.getRelativeTimeSpanString(n.date).toString(), color = Muted, fontSize = 12.sp)
             }
-            Text(n.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            if (n.summary.isNotBlank()) Text(n.summary, color = Muted, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            GermanText(n.title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            if (n.summary.isNotBlank()) GermanText(n.summary, color = Muted, fontSize = 13.sp, maxLines = 3)
         }
     }
 }
@@ -173,7 +173,7 @@ private fun PortList(vm: AppViewModel) {
         item {
             Text(
                 "Fan-Ports klassischer PC- und Konsolenspiele für die Quest – aus dem offenen Katalog von QuestPorts.com. " +
-                    "Meist brauchst du die Originaldateien des Spiels.",
+                    "Meist brauchst du die Originaldateien des Spiels. Beschreibungen werden automatisch übersetzt.",
                 color = Muted, fontSize = 12.sp
             )
         }
@@ -222,7 +222,7 @@ private fun PortCard(p: Port, isNew: Boolean, have: Status?, onOpen: () -> Unit,
                 p.updated.takeIf { it > 0 }?.let { "aktualisiert " + DateUtils.getRelativeTimeSpanString(it) },
             ).joinToString(" · ")
             if (meta.isNotEmpty()) Text(meta, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (p.description.isNotBlank()) Text(p.description, color = Muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (p.description.isNotBlank()) GermanText(p.description, color = Muted, fontSize = 12.sp, maxLines = 3)
         }
         if (have != null) Badge(have.emoji, statusColor(have))
         else TextButton(onClick = onAdd) { Text("+") }

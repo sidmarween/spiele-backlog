@@ -112,6 +112,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         newsSeenAt.value = now
     }
 
+    var translate: Boolean
+        get() = prefs.getBoolean("translate", true)
+        set(v) { prefs.edit().putBoolean("translate", v).apply(); German.enabled = v; if (v) German.warmUp() }
+
     var notifyPorts: Boolean
         get() = prefs.getBoolean("notifyPorts", true)
         set(v) { prefs.edit().putBoolean("notifyPorts", v).apply() }
@@ -168,6 +172,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
         store.upsert(g)
         message.value = "${p.title} → ${status.label}"
+        if (German.looksEnglish(p.description)) viewModelScope.launch {
+            val de = German.translate(p.description)
+            store.find(g.id)?.let { cur -> if (cur.notes == p.description) store.upsert(cur.copy(notes = de)) }
+        }
         return g.id
     }
 
@@ -240,6 +248,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val d = runCatching { GameData.details(ctx, listOf(g.wd)).firstOrNull() }.getOrNull() ?: return@launch
             val s = runCatching { GameData.summary(d.deTitle, d.enTitle) }.getOrNull()
+                ?.let { it.copy(text = German.translate(it.text)) }
             summaries.value = summaries.value + (g.id to s)
             store.find(g.id)?.let { cur ->
                 val cover = cur.cover.ifBlank { d.cover.ifBlank { s?.image ?: "" } }

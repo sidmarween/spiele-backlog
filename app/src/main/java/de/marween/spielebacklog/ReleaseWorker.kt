@@ -32,6 +32,7 @@ class ReleaseWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 
     override suspend fun doWork(): Result {
         val c = applicationContext
+        German.init(c)
         val store = GameStore.get(c)
         val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         runCatching { releases(c, store) }

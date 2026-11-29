@@ -163,6 +163,7 @@ private fun SettingsDialog(vm: AppViewModel, onClose: () -> Unit) {
         uri?.let { vm.importFrom(it) }
     }
     var ports by remember { mutableStateOf(vm.notifyPorts) }
+    var translate by remember { mutableStateOf(vm.translate) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Einstellungen") },
@@ -172,6 +173,14 @@ private fun SettingsDialog(vm: AppViewModel, onClose: () -> Unit) {
                     Text("Bei neuen Quest-Ports benachrichtigen", modifier = Modifier.weight(1f))
                     Switch(checked = ports, onCheckedChange = { ports = it; vm.notifyPorts = it })
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Englische Texte ins Deutsche übersetzen", modifier = Modifier.weight(1f))
+                    Switch(checked = translate, onCheckedChange = { translate = it; vm.translate = it })
+                }
+                Text(
+                    "Die Übersetzung läuft direkt auf dem Handy. Beim ersten Mal wird einmalig ein Sprachpaket (ca. 30 MB) geladen.",
+                    color = Muted, fontSize = 13.sp
+                )
                 Text(
                     "Am Erscheinungstag bekommst du automatisch eine Erinnerung für Spiele auf Wunschliste und Backlog.",
                     color = Muted, fontSize = 13.sp

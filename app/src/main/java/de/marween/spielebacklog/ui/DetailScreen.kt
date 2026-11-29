@@ -201,7 +201,7 @@ fun DetailScreen(vm: AppViewModel, g: Game, snack: SnackbarHostState, onBack: ()
 
             summaries[g.id]?.let { s ->
                 Section("Über das Spiel")
-                Text(s.text, lineHeight = 21.sp)
+                GermanText(s.text, lineHeight = 21.sp)
                 if (s.url.isNotBlank()) TextButton(onClick = { open(s.url) }) { Text("Weiterlesen bei Wikipedia") }
             }
 

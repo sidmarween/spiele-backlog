@@ -19,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,9 +28,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import de.marween.spielebacklog.German
 import de.marween.spielebacklog.Platforms
 import de.marween.spielebacklog.Status
 
@@ -42,6 +46,24 @@ fun Cover(url: String, title: String, modifier: Modifier, corner: Int = 12) {
         Text(title.take(1).uppercase(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Muted)
         if (url.isNotBlank()) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
+}
+
+/** Zeigt Text auf Deutsch: englische Texte werden auf dem Handy übersetzt (erst Original, dann Übersetzung). */
+@Composable
+fun GermanText(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    maxLines: Int = Int.MAX_VALUE,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+) {
+    val shown by produceState(German.cached(text) ?: text, text) {
+        if (German.enabled && German.looksEnglish(text) && German.cached(text) == null) value = German.translate(text)
+    }
+    Text(shown, modifier = modifier, color = color, fontSize = fontSize, fontWeight = fontWeight,
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis, lineHeight = lineHeight)
 }
 
 @Composable
