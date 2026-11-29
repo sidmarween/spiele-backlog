@@ -17,6 +17,8 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
+        // Nur Handy-Prozessoren: hält die APK klein (Übersetzung bringt eigene Bibliotheken mit)
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildFeatures { compose = true; buildConfig = true }
