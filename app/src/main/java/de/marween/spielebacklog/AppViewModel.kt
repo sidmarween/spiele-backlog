@@ -148,7 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addHit(h: Hit, status: Status, platform: String): String {
-        inLibrary(h.wd)?.let { g -> setStatus(g, status); return g.id }
+        (inLibrary(h.wd) ?: if (h.wd.isBlank()) games.value.firstOrNull { it.title.equals(h.title, true) } else null)
+            ?.let { g -> setStatus(g, status); return g.id }
         val now = System.currentTimeMillis()
         val g = Game(
             id = UUID.randomUUID().toString(), wd = h.wd, title = h.title, cover = h.cover, year = h.year,
@@ -157,7 +158,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             startedAt = if (status == Status.PLAYING) now else 0, finishedAt = if (status == Status.DONE) now else 0,
             progress = if (status == Status.DONE) 100 else 0,
             notifiedRelease = h.release in 1..now,
-            link = if (h.enTitle.isNotBlank()) "https://en.wikipedia.org/wiki/" + h.enTitle.replace(' ', '_') else "",
+            link = h.link.ifBlank { if (h.enTitle.isNotBlank()) "https://en.wikipedia.org/wiki/" + h.enTitle.replace(' ', '_') else "" },
         )
         store.upsert(g)
         message.value = "${h.title} → ${status.label}"
@@ -166,7 +167,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (a.cover.isNotBlank()) store.find(g.id)?.let { cur -> if (cur.cover.isBlank()) store.upsert(cur.copy(cover = a.cover)) }
         }
         // Fehlende Details (Genre, Entwickler) nachladen, z. B. bei Treffern aus „Neu & bald“
-        if (h.genres.isEmpty() && h.developer.isBlank()) viewModelScope.launch {
+        if (h.wd.isNotBlank() && h.genres.isEmpty() && h.developer.isBlank()) viewModelScope.launch {
             runCatching { GameData.details(ctx, listOf(h.wd)).firstOrNull() }.getOrNull()?.let { d ->
                 store.find(g.id)?.let { cur ->
                     store.upsert(cur.copy(genres = d.genres, developer = d.developer, cover = cur.cover.ifBlank { d.cover }))

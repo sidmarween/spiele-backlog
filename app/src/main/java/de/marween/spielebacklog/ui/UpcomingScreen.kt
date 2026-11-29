@@ -93,20 +93,24 @@ fun UpcomingScreen(vm: AppViewModel) {
             var lastMonth = ""
             var n = 0
             soon.forEach { u ->
-                val m = if (u.hit.releasePrec >= 10) monthFmt.format(Date(u.hit.release)) else "${u.hit.year} (genauer Termin offen)"
+                val m = when {
+                    u.hit.releasePrec >= 10 -> monthFmt.format(Date(u.hit.release))
+                    u.hit.releasePrec == 0 -> "Termin noch offen"
+                    else -> "${u.hit.year} – genauer Termin offen"
+                }
                 if (m != lastMonth) {
                     lastMonth = m
                     item(key = "m_${n++}_$m") { Text(m, color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp)) }
                 }
-                item(key = "s_" + u.hit.wd) {
-                    UpcomingRow(u, games.firstOrNull { it.wd == u.hit.wd }?.status) { adding = u.hit }
+                item(key = "s_" + u.hit.key) {
+                    UpcomingRow(u, findIn(games, u.hit)?.status) { adding = u.hit }
                 }
             }
         }
         if (fresh.isNotEmpty()) {
             item { Text("Gerade erschienen", fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 12.dp)) }
-            items(fresh, key = { "f_" + it.hit.wd }) { u ->
-                UpcomingRow(u, games.firstOrNull { it.wd == u.hit.wd }?.status) { adding = u.hit }
+            items(fresh, key = { "f_" + it.hit.key }) { u ->
+                UpcomingRow(u, findIn(games, u.hit)?.status) { adding = u.hit }
             }
         }
         if (all.isNotEmpty()) item {
@@ -116,7 +120,7 @@ fun UpcomingScreen(vm: AppViewModel) {
 
     adding?.let { h ->
         val future = h.release > now
-        GamePreviewSheet(h, games.firstOrNull { it.wd == h.wd }, vm.defaultPlatform(h),
+        GamePreviewSheet(h, findIn(games, h), vm.defaultPlatform(h),
             if (future) Status.WISHLIST else Status.BACKLOG,
             onDismiss = { adding = null }, onAdd = { r, s, p -> vm.addHit(r, s, p) },
             onOpen = { g -> adding = null; vm.openGame.value = g.id })
@@ -126,6 +130,10 @@ fun UpcomingScreen(vm: AppViewModel) {
 @Composable
 private fun UpcomingRow(u: GameData.Upcoming, have: Status?, onClick: () -> Unit) {
     val h = u.hit
-    val date = GameData.fmtRelease(h.release, h.releasePrec)
+    val date = h.whenText.ifBlank { GameData.fmtRelease(h.release, h.releasePrec) }
     HitRow(h.copy(platforms = u.tags), have, subtitle = "📅 $date", onClick = onClick)
 }
+
+/** Spiel in der Bibliothek finden – über Wikidata-ID oder, falls keine da ist, über den Namen. */
+fun findIn(games: List<de.marween.spielebacklog.Game>, h: Hit): de.marween.spielebacklog.Game? =
+    if (h.wd.isNotBlank()) games.firstOrNull { it.wd == h.wd } else games.firstOrNull { it.title.equals(h.title, true) }

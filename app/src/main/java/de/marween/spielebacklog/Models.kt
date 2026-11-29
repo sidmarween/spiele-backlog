@@ -124,7 +124,14 @@ data class Hit(
     val summaryLang: String = "",
     /** Steam-App-ID (für Cover und deutsche Beschreibung) */
     val steam: String = "",
-)
+    /** Ungefährer Termin als Text („Herbst 2026“), wenn es kein genaues Datum gibt */
+    val whenText: String = "",
+    /** Shop- oder Infoseite */
+    val link: String = "",
+) {
+    /** Eindeutiger Schlüssel – auch für Spiele ohne Wikidata-Eintrag */
+    val key: String get() = wd.ifBlank { "t:" + title.lowercase().replace(Regex("[^a-z0-9]+"), "") }
+}
 
 data class NewsItem(
     val source: String,

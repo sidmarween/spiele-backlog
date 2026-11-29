@@ -70,7 +70,7 @@ fun GamePreviewSheet(
                 Spacer(Modifier.width(14.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(h.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    val date = GameData.fmtRelease(h.release, h.releasePrec)
+                    val date = h.whenText.ifBlank { GameData.fmtRelease(h.release, h.releasePrec) }
                     if (date.isNotBlank()) {
                         val future = h.release > System.currentTimeMillis()
                         Text((if (future) "Erscheint " else "Erschienen ") + date, color = if (future) Gold else Muted, fontWeight = FontWeight.SemiBold)
@@ -88,6 +88,8 @@ fun GamePreviewSheet(
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { de.marween.spielebacklog.Links.trailer(ctx, h.title) }) { Text("Trailer") }
+                if (h.link.isNotBlank())
+                    OutlinedButton(onClick = { open(h.link) }) { Text(if (h.link.contains("meta.com")) "Meta Store" else "Infoseite") }
                 if (h.steam.isNotBlank())
                     OutlinedButton(onClick = { open("https://store.steampowered.com/app/${h.steam}/") }) { Text("Steam") }
                 if (h.platforms.any { it == "PS5" || it == "PSVR2" })

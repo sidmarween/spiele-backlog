@@ -276,7 +276,7 @@ object GameData {
               SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en". }
             }
         """.trimIndent()
-        val r = rows(ctx, q, "upcoming3", 12L * 3600_000, force)
+        val r = rows(ctx, q, "upcoming4", 12L * 3600_000, force)
         class Acc { var title = ""; var en = ""; var de = ""; var desc = ""; var steam = ""; val tags = LinkedHashSet<String>()
             var best = 0L; var bestPrec = 0; var bestQualified = false; var otherOnly = true }
         val acc = LinkedHashMap<String, Acc>()
@@ -312,7 +312,29 @@ object GameData {
             )
         }
         val enriched = enrich(ctx, list.map { it.hit }).associateBy { it.wd }
-        return list.map { it.copy(hit = enriched[it.hit.wd] ?: it.hit) }.sortedBy { it.hit.release }
+        val wdList = list.map { it.copy(hit = enriched[it.hit.wd] ?: it.hit) }
+        return mergeVr(ctx, force, wdList).sortedBy { it.hit.release }
+    }
+
+    /** VR-Termine von UploadVR und der Wikipedia-PSVR2-Liste dazumischen (Wikidata kennt kaum VR-Spiele). */
+    private suspend fun mergeVr(ctx: Context, force: Boolean, base: List<Upcoming>): List<Upcoming> {
+        val extra = (runCatching { VrReleases.uploadVr(ctx, force) }.getOrDefault(emptyList()) +
+            runCatching { VrReleases.psvr2Wiki(ctx, force) }.getOrDefault(emptyList()))
+        if (extra.isEmpty()) return base
+        val byName = LinkedHashMap<String, Upcoming>()
+        base.forEach { byName[VrReleases.norm(it.hit.title)] = it }
+        for (u in extra) {
+            val k = VrReleases.norm(u.hit.title)
+            if (k.isBlank()) continue
+            val cur = byName[k]
+            if (cur == null) { byName[k] = u; continue }
+            val tags = (cur.tags + u.tags).distinct()
+            // Genaueres Datum gewinnt
+            val better = u.hit.releasePrec > cur.hit.releasePrec
+            val h = if (better) cur.hit.copy(release = u.hit.release, releasePrec = u.hit.releasePrec, whenText = u.hit.whenText) else cur.hit
+            byName[k] = Upcoming(h.copy(platforms = tags, link = h.link.ifBlank { u.hit.link }), tags)
+        }
+        return byName.values.toList()
     }
 
     /** Aktuelle Termine für Spiele aus der eigenen Liste nachschlagen (für Erinnerungen). */

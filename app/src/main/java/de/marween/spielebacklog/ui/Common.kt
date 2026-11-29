@@ -80,8 +80,8 @@ fun GermanText(
 @Composable
 fun rememberResolved(h: de.marween.spielebacklog.Hit): de.marween.spielebacklog.Hit {
     val needs = h.cover.isBlank() || h.summaryLang != "de"
-    val initial = de.marween.spielebacklog.Art.cached(h.wd.ifBlank { "t:" + h.title.lowercase() })
-    val art by produceState(initial, h.wd, h.title) {
+    val initial = de.marween.spielebacklog.Art.cached(h.key)
+    val art by produceState(initial, h.key) {
         if (needs && value == null) value = de.marween.spielebacklog.Art.forHit(h)
     }
     val a = art ?: return h

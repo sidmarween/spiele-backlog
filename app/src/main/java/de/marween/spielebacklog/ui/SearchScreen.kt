@@ -83,7 +83,7 @@ fun SearchScreen(vm: AppViewModel) {
         if (list != null && list.isEmpty() && !res.loading) item {
             Text("Nichts gefunden. Gerade bei kleineren VR-Spielen fehlen manchmal Einträge – trag es einfach selbst ein.", color = Muted)
         }
-        items(list ?: emptyList(), key = { it.wd }) { h ->
+        items(list ?: emptyList(), key = { it.key }) { h ->
             val have = games.firstOrNull { it.wd == h.wd }
             HitRow(h, have?.status, onClick = { adding = h })
         }

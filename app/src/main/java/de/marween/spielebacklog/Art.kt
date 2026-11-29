@@ -88,5 +88,5 @@ object Art {
         }
     }
 
-    suspend fun forHit(h: Hit): Info = find(h.wd.ifBlank { "t:" + h.title.lowercase() }, h.title, h.steam)
+    suspend fun forHit(h: Hit): Info = find(h.key, h.title, h.steam)
 }
