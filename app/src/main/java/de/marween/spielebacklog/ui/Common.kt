@@ -44,7 +44,15 @@ fun Cover(url: String, title: String, modifier: Modifier, corner: Int = 12) {
         contentAlignment = Alignment.Center
     ) {
         Text(title.take(1).uppercase(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Muted)
-        if (url.isNotBlank()) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (url.isNotBlank()) {
+            // „Hochformat|Ersatz“: wenn das erste Bild fehlt, wird das zweite genommen
+            val parts = url.split('|')
+            AsyncImage(
+                model = parts[0], contentDescription = null, contentScale = ContentScale.Crop,
+                error = if (parts.size > 1) coil.compose.rememberAsyncImagePainter(parts[1]) else null,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }
 
@@ -64,6 +72,23 @@ fun GermanText(
     }
     Text(shown, modifier = modifier, color = color, fontSize = fontSize, fontWeight = fontWeight,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis, lineHeight = lineHeight)
+}
+
+/** Ergänzt fehlendes Cover und deutsche Beschreibung (Steam), sobald die Zeile sichtbar wird. */
+@Composable
+fun rememberResolved(h: de.marween.spielebacklog.Hit): de.marween.spielebacklog.Hit {
+    val needs = h.cover.isBlank() || h.summaryLang != "de"
+    val initial = de.marween.spielebacklog.Art.cached(h.wd.ifBlank { "t:" + h.title.lowercase() })
+    val art by produceState(initial, h.wd, h.title) {
+        if (needs && value == null) value = de.marween.spielebacklog.Art.forHit(h)
+    }
+    val a = art ?: return h
+    return h.copy(
+        cover = h.cover.ifBlank { a.cover },
+        summary = if (h.summaryLang != "de" && a.text.isNotBlank()) a.text else h.summary,
+        summaryLang = if (h.summaryLang != "de" && a.text.isNotBlank()) "de" else h.summaryLang,
+        steam = h.steam.ifBlank { a.steamId },
+    )
 }
 
 @Composable

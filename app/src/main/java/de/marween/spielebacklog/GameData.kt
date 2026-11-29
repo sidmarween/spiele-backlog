@@ -120,6 +120,7 @@ object GameData {
               UNION { BIND("dev" AS ?kind) ?i wdt:P178 ?v . ?v rdfs:label ?l FILTER(LANG(?l) IN ("de","en")) }
               UNION { BIND("en" AS ?kind) ?a schema:about ?i ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?l }
               UNION { BIND("de" AS ?kind) ?a schema:about ?i ; schema:isPartOf <https://de.wikipedia.org/> ; schema:name ?l }
+              UNION { BIND("steam" AS ?kind) ?i wdt:P1733 ?l }
             }
         """.trimIndent()
         val r = rows(null, q)
@@ -127,7 +128,7 @@ object GameData {
             var de = ""; var en = ""; val types = HashSet<String>(); var date = 0L; var prec = 0
             val pfs = LinkedHashSet<String>(); val genresDe = LinkedHashMap<String, String>(); val genreLang = HashMap<String, String>()
             val devs = LinkedHashMap<String, String>()
-            var enT = ""; var deT = ""
+            var enT = ""; var deT = ""; var steam = ""
         }
         val acc = LinkedHashMap<String, Acc>()
         for (k in 0 until r.length()) {
@@ -147,6 +148,7 @@ object GameData {
                 "dev" -> { val key = qid(v); if (o.lang("l") == "de" || key !in a.devs) a.devs[key] = l }
                 "en" -> a.enT = l
                 "de" -> a.deT = l
+                "steam" -> if (a.steam.isBlank()) a.steam = l
             }
         }
         val list = ids.mapNotNull { id ->
@@ -167,7 +169,7 @@ object GameData {
                 },
                 developer = a.devs.values.firstOrNull() ?: "",
                 platforms = a.pfs.toList().sortedBy { listOf("PS5", "PSVR2", "Quest", "PSVR", "PS4", "PC VR", "PC", "Xbox", "Switch").indexOf(it) },
-                enTitle = a.enT, deTitle = a.deT,
+                enTitle = a.enT, deTitle = a.deT, steam = a.steam,
             )
         }
         return enrich(ctx, list)
@@ -219,9 +221,11 @@ object GameData {
         val de = wiki(ctx, "de", hits.map { it.deTitle })
         return hits.map { h ->
             val e = en[h.enTitle]; val d = de[h.deTitle]
+            val deText = d?.text?.takeIf { it.isNotBlank() }
             h.copy(
                 cover = h.cover.ifBlank { e?.image?.ifBlank { null } ?: d?.image ?: "" },
-                summary = h.summary.ifBlank { d?.text?.ifBlank { null } ?: e?.text ?: "" },
+                summary = h.summary.ifBlank { deText ?: e?.text ?: "" },
+                summaryLang = if (h.summary.isNotBlank()) h.summaryLang else if (deText != null) "de" else if (!e?.text.isNullOrBlank()) "en" else "",
             )
         }
     }
@@ -259,7 +263,7 @@ object GameData {
         val to = iso.format(java.util.Date(now + 730L * 86400_000)).substring(0, 10) + "T00:00:00Z"
         val values = pf.all.joinToString(" ") { "wd:$it" }
         val q = """
-            SELECT ?i ?iLabel ?pf ?d ?prec ?q ?t ?dt ?desc WHERE {
+            SELECT ?i ?iLabel ?pf ?d ?prec ?q ?t ?dt ?desc ?steam WHERE {
               VALUES ?pf { $values }
               ?i wdt:P400 ?pf ; p:P577 ?s .
               ?s psv:P577 [ wikibase:timeValue ?d ; wikibase:timePrecision ?prec ] .
@@ -268,11 +272,12 @@ object GameData {
               OPTIONAL { ?a schema:about ?i ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?t }
               OPTIONAL { ?b schema:about ?i ; schema:isPartOf <https://de.wikipedia.org/> ; schema:name ?dt }
               OPTIONAL { ?i schema:description ?desc FILTER(LANG(?desc) = "de") }
+              OPTIONAL { ?i wdt:P1733 ?steam }
               SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en". }
             }
         """.trimIndent()
-        val r = rows(ctx, q, "upcoming2", 12L * 3600_000, force)
-        class Acc { var title = ""; var en = ""; var de = ""; var desc = ""; val tags = LinkedHashSet<String>()
+        val r = rows(ctx, q, "upcoming3", 12L * 3600_000, force)
+        class Acc { var title = ""; var en = ""; var de = ""; var desc = ""; var steam = ""; val tags = LinkedHashSet<String>()
             var best = 0L; var bestPrec = 0; var bestQualified = false; var otherOnly = true }
         val acc = LinkedHashMap<String, Acc>()
         for (k in 0 until r.length()) {
@@ -285,6 +290,7 @@ object GameData {
             if (o.v("t").isNotBlank()) a.en = o.v("t")
             if (o.v("dt").isNotBlank()) a.de = o.v("dt")
             if (o.v("desc").isNotBlank()) a.desc = o.v("desc")
+            if (o.v("steam").isNotBlank() && a.steam.isBlank()) a.steam = o.v("steam")
             pf.tag(qid(o.v("pf")))?.let { a.tags += it }
             val d = parseDate(o.v("d")); val prec = o.v("prec").toIntOrNull() ?: 0
             val qual = o.v("q").takeIf { it.isNotBlank() }?.let { qid(it) }
@@ -301,7 +307,7 @@ object GameData {
             val cal = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = a.best }
             Upcoming(
                 Hit(wd = id, title = a.title, desc = a.desc, year = cal.get(java.util.Calendar.YEAR), release = a.best,
-                    releasePrec = a.bestPrec, enTitle = a.en, deTitle = a.de, platforms = a.tags.toList()),
+                    releasePrec = a.bestPrec, enTitle = a.en, deTitle = a.de, steam = a.steam, platforms = a.tags.toList()),
                 a.tags.toList()
             )
         }

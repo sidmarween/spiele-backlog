@@ -15,6 +15,7 @@ class BacklogApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         German.init(this)
+        Art.init(this)
     }
 
     override fun newImageLoader(): ImageLoader {

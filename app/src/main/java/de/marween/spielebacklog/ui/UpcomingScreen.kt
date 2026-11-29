@@ -118,7 +118,7 @@ fun UpcomingScreen(vm: AppViewModel) {
         val future = h.release > now
         GamePreviewSheet(h, games.firstOrNull { it.wd == h.wd }, vm.defaultPlatform(h),
             if (future) Status.WISHLIST else Status.BACKLOG,
-            onDismiss = { adding = null }, onAdd = { s, p -> vm.addHit(h, s, p) },
+            onDismiss = { adding = null }, onAdd = { r, s, p -> vm.addHit(r, s, p) },
             onOpen = { g -> adding = null; vm.openGame.value = g.id })
     }
 }

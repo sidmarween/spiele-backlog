@@ -45,14 +45,15 @@ import de.marween.spielebacklog.Status
 /** Vorschau eines Spiels mit Cover, Termin, Beschreibung – und direkt einsortieren. */
 @Composable
 fun GamePreviewSheet(
-    h: Hit,
+    hit: Hit,
     have: Game?,
     platformDefault: String,
     statusDefault: Status,
     onDismiss: () -> Unit,
-    onAdd: (Status, String) -> Unit,
+    onAdd: (Hit, Status, String) -> Unit,
     onOpen: (Game) -> Unit,
 ) {
+    val h = rememberResolved(hit)
     val ctx = LocalContext.current
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var status by remember { mutableStateOf(statusDefault) }
@@ -87,6 +88,8 @@ fun GamePreviewSheet(
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { open("https://www.youtube.com/results?search_query=" + Net.enc(h.title + " trailer deutsch")) }) { Text("Trailer") }
+                if (h.steam.isNotBlank())
+                    OutlinedButton(onClick = { open("https://store.steampowered.com/app/${h.steam}/") }) { Text("Steam") }
                 if (h.platforms.any { it == "PS5" || it == "PSVR2" })
                     OutlinedButton(onClick = { open("https://store.playstation.com/de-de/search/" + Uri.encode(h.title)) }) { Text("PS Store") }
                 if (h.enTitle.isNotBlank() || h.deTitle.isNotBlank()) OutlinedButton(onClick = {
@@ -110,7 +113,7 @@ fun GamePreviewSheet(
                         FilterChip(selected = platform == p, onClick = { platform = p }, label = { Text("${Platforms.emoji(p)} $p") })
                     }
                 }
-                Button(onClick = { onAdd(status, platform); onDismiss() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Button(onClick = { onAdd(h, status, platform); onDismiss() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                     Text("Zu „${status.label}“ hinzufügen")
                 }
             }

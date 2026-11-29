@@ -121,6 +121,9 @@ data class Hit(
     val cover: String = "",
     /** Kurzbeschreibung aus Wikipedia (deutsch, sonst englisch) */
     val summary: String = "",
+    val summaryLang: String = "",
+    /** Steam-App-ID (für Cover und deutsche Beschreibung) */
+    val steam: String = "",
 )
 
 data class NewsItem(

@@ -102,14 +102,15 @@ fun SearchScreen(vm: AppViewModel) {
     adding?.let { h ->
         GamePreviewSheet(h, games.firstOrNull { it.wd == h.wd }, vm.defaultPlatform(h),
             if (h.release > System.currentTimeMillis()) Status.WISHLIST else Status.BACKLOG,
-            onDismiss = { adding = null }, onAdd = { s, p -> vm.addHit(h, s, p) },
+            onDismiss = { adding = null }, onAdd = { r, s, p -> vm.addHit(r, s, p) },
             onOpen = { g -> adding = null; vm.openGame.value = g.id })
     }
     if (manual) ManualDialog(q, onDismiss = { manual = false }) { title, s, p -> vm.addManual(title, p, s) }
 }
 
 @Composable
-fun HitRow(h: Hit, have: Status?, subtitle: String? = null, onClick: () -> Unit) {
+fun HitRow(hit: Hit, have: Status?, subtitle: String? = null, onClick: () -> Unit) {
+    val h = rememberResolved(hit)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick).padding(10.dp),

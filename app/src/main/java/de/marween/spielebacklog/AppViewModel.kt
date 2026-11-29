@@ -25,6 +25,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val message = MutableStateFlow<String?>(null)
     val openGame = MutableStateFlow<String?>(null)
 
+    init {
+        // Spielen ohne Bild in der Bibliothek ein Cover nachreichen
+        viewModelScope.launch {
+            games.value.filter { it.cover.isBlank() && it.platform != Platforms.PORT }.take(40).forEach { g ->
+                val a = Art.find(g.wd.ifBlank { "t:" + g.title.lowercase() }, g.title)
+                if (a.cover.isNotBlank()) store.find(g.id)?.let { cur -> if (cur.cover.isBlank()) store.upsert(cur.copy(cover = a.cover)) }
+            }
+        }
+    }
+
     // ---------- Suche ----------
     val query = MutableStateFlow("")
     val results = MutableStateFlow(Loadable<List<Hit>>())
@@ -149,6 +159,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
         store.upsert(g)
         message.value = "${h.title} → ${status.label}"
+        if (g.cover.isBlank()) viewModelScope.launch {
+            val a = Art.forHit(h)
+            if (a.cover.isNotBlank()) store.find(g.id)?.let { cur -> if (cur.cover.isBlank()) store.upsert(cur.copy(cover = a.cover)) }
+        }
         // Fehlende Details (Genre, Entwickler) nachladen, z. B. bei Treffern aus „Neu & bald“
         if (h.genres.isEmpty() && h.developer.isBlank()) viewModelScope.launch {
             runCatching { GameData.details(ctx, listOf(h.wd)).firstOrNull() }.getOrNull()?.let { d ->
@@ -251,7 +265,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ?.let { it.copy(text = German.translate(it.text)) }
             summaries.value = summaries.value + (g.id to s)
             store.find(g.id)?.let { cur ->
-                val cover = cur.cover.ifBlank { d.cover.ifBlank { s?.image ?: "" } }
+                val cover = cur.cover.ifBlank { d.cover.ifBlank { s?.image?.ifBlank { null } ?: Art.forHit(d).cover } }
                 if (cover != cur.cover || (cur.genres.isEmpty() && d.genres.isNotEmpty()))
                     store.upsert(cur.copy(cover = cover, genres = cur.genres.ifEmpty { d.genres },
                         developer = cur.developer.ifBlank { d.developer }))
