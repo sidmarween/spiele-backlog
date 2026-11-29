@@ -188,6 +188,7 @@ object VrReleases {
             }
             if (cells.size < 5) continue
             val title = cleanWiki(cells[0]).trim()
+            val article = Regex("\\[\\[([^|\\]#]+)").find(cells[0])?.groupValues?.get(1)?.trim() ?: ""
             if (title.isBlank() || title.length > 80 || title.equals("Title", true)) continue
             val dates = cells.drop(1).mapNotNull { cellDate(it) }
             if (dates.isEmpty()) continue
@@ -197,7 +198,7 @@ object VrReleases {
             val best = eu ?: na ?: dates.firstOrNull { it.first > 0 } ?: continue
             if (best.first < now - 120L * 86400_000) continue
             out += GameData.Upcoming(
-                Hit(wd = "", title = title, release = best.first, releasePrec = best.second,
+                Hit(wd = "", title = title, enTitle = article, release = best.first, releasePrec = best.second,
                     year = Calendar.getInstance(utc).apply { timeInMillis = best.first }.get(Calendar.YEAR),
                     platforms = listOf("PSVR2")),
                 listOf("PSVR2")

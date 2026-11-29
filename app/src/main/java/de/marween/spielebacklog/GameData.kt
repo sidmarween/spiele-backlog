@@ -276,7 +276,7 @@ object GameData {
               SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en". }
             }
         """.trimIndent()
-        val r = rows(ctx, q, "upcoming4", 12L * 3600_000, force)
+        val r = rows(ctx, q, "upcoming5", 12L * 3600_000, force)
         class Acc { var title = ""; var en = ""; var de = ""; var desc = ""; var steam = ""; val tags = LinkedHashSet<String>()
             var best = 0L; var bestPrec = 0; var bestQualified = false; var otherOnly = true }
         val acc = LinkedHashMap<String, Acc>()
@@ -334,7 +334,12 @@ object GameData {
             val h = if (better) cur.hit.copy(release = u.hit.release, releasePrec = u.hit.releasePrec, whenText = u.hit.whenText) else cur.hit
             byName[k] = Upcoming(h.copy(platforms = tags, link = h.link.ifBlank { u.hit.link }), tags)
         }
-        return byName.values.toList()
+        // Wikipedia-Text/Bild für VR-Spiele mit Artikel (PSVR2-Liste)
+        val all = byName.values.toList()
+        val needWiki = all.filter { it.hit.wd.isBlank() && it.hit.enTitle.isNotBlank() }.map { it.hit }
+        if (needWiki.isEmpty()) return all
+        val withWiki = enrich(ctx, needWiki).associateBy { it.key }
+        return all.map { u -> withWiki[u.hit.key]?.let { u.copy(hit = it) } ?: u }
     }
 
     /** Aktuelle Termine für Spiele aus der eigenen Liste nachschlagen (für Erinnerungen). */

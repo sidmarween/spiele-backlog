@@ -84,7 +84,24 @@ fun GamePreviewSheet(
             }
             val text = h.summary.ifBlank { h.desc }
             if (text.isNotBlank()) GermanText(text, keep = listOf(h.title), lineHeight = 21.sp)
-            else Text("Zu diesem Spiel gibt es noch keine Beschreibung.", color = Muted)
+            else {
+                val vr = h.platforms.filter { it == "Quest" || it == "PSVR2" || it == "PC VR" }
+                val kind = if (vr.isNotEmpty()) "VR-Spiel" else "Spiel"
+                val on = h.platforms.joinToString(", ") { if (it == "Quest") "Meta Quest" else if (it == "PSVR2") "PS VR2" else it }
+                val date = h.whenText.ifBlank { GameData.fmtRelease(h.release, h.releasePrec) }
+                val future = h.release > System.currentTimeMillis()
+                Text(
+                    buildString {
+                        append("$kind")
+                        if (on.isNotBlank()) append(" für $on")
+                        if (h.developer.isNotBlank()) append(" von ${h.developer}")
+                        append(". ")
+                        if (date.isNotBlank()) append(if (future) "Erscheint $date. " else "Erschienen $date. ")
+                        append("Eine ausführliche Beschreibung gibt es noch nicht – schau dir am besten den Trailer an.")
+                    },
+                    color = Muted, lineHeight = 21.sp
+                )
+            }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { de.marween.spielebacklog.Links.trailer(ctx, h.title) }) { Text("Trailer") }
