@@ -271,7 +271,7 @@ object GameData {
               SERVICE wikibase:label { bd:serviceParam wikibase:language "de,en". }
             }
         """.trimIndent()
-        val r = rows(ctx, q, "upcoming", 12L * 3600_000, force)
+        val r = rows(ctx, q, "upcoming2", 12L * 3600_000, force)
         class Acc { var title = ""; var en = ""; var de = ""; var desc = ""; val tags = LinkedHashSet<String>()
             var best = 0L; var bestPrec = 0; var bestQualified = false; var otherOnly = true }
         val acc = LinkedHashMap<String, Acc>()
