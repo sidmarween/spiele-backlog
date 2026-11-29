@@ -132,7 +132,7 @@ object News {
 
     /** Alle Ports aus dem offenen QuestPorts-Katalog, neueste Updates zuerst. */
     suspend fun ports(ctx: Context, force: Boolean): List<Port> {
-        val src = Net.cached(ctx, "questports", 6L * 3600_000, force) { Net.get(PORTS_RAW, "text/plain", 60000) }
+        val src = Net.cached(ctx, "questports2", 6L * 3600_000, force) { Net.get(PORTS_RAW, "text/plain", 60000) }
         val list = JsLiteral.arrayAfter(src, "INITIAL_PORTS")
         val ports = list.mapIndexedNotNull { idx, any ->
             @Suppress("UNCHECKED_CAST")
@@ -142,6 +142,8 @@ object News {
             val title = s("title").ifBlank { return@mapIndexedNotNull null }
             @Suppress("UNCHECKED_CAST")
             val hw = (m["supported_hardware"] as? List<Any?>)?.mapNotNull { it as? String } ?: emptyList()
+            @Suppress("UNCHECKED_CAST")
+            val loco = (m["locomotion_types"] as? List<Any?>)?.mapNotNull { it as? String } ?: emptyList()
             Port(
                 slug = slug,
                 title = title,
@@ -155,6 +157,19 @@ object News {
                 updated = isoDate(s("last_github_update")).takeIf { it > 0 } ?: isoDate(s("updated_at")),
                 originalGame = s("original_game"),
                 sixDof = m["has_6dof_controls"] == true,
+                developerUrl = s("developer_url"),
+                installGuide = s("installation_guide"),
+                troubleshooting = s("troubleshooting_notes"),
+                storagePath = s("internal_storage_path"),
+                baseGameUrl = s("base_game_url"),
+                baseGameStore = s("base_game_store"),
+                downloadUrl = s("port_download_url"),
+                downloadSource = s("port_download_source"),
+                githubUrl = s("github_url"),
+                youtubeId = s("youtube_video_id"),
+                locomotion = loco,
+                workflow = s("install_workflow"),
+                coverLarge = coverUrl(s("cover_image_url"), false),
             ) to idx
         }
         // Neueste Updates zuerst; ohne Datum gilt die Reihenfolge im Katalog (neue Ports stehen meist hinten)

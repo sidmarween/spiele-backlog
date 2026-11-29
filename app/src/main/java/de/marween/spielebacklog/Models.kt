@@ -161,7 +161,28 @@ data class Port(
     val updated: Long,
     val originalGame: String,
     val sixDof: Boolean,
+    val developerUrl: String = "",
+    val installGuide: String = "",
+    val troubleshooting: String = "",
+    val storagePath: String = "",
+    val baseGameUrl: String = "",
+    val baseGameStore: String = "",
+    val downloadUrl: String = "",
+    val downloadSource: String = "",
+    val githubUrl: String = "",
+    val youtubeId: String = "",
+    val locomotion: List<String> = emptyList(),
+    val workflow: String = "",
+    val coverLarge: String = "",
 ) {
+    val workflowLabel get() = when (workflow) {
+        "direct" -> "Direkt installieren (nur APK)"
+        "pc_assets" -> "Original-Spieldateien vom PC/Steam nötig"
+        "obb_extractor" -> "Dateien aus der Android-Version nötig"
+        "smart_converter" -> "Konsolen-Abbild wird umgewandelt"
+        "emulator_roms" -> "Emulator mit eigenen ROMs"
+        else -> ""
+    }
     val url get() = "https://questports.com/ports/$slug"
     val statusLabel get() = when (status) {
         "released" -> "Fertig"

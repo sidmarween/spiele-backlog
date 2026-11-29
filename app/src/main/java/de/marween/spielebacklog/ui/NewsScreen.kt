@@ -184,12 +184,12 @@ private fun PortList(vm: AppViewModel) {
         if (newOnes.isNotEmpty()) {
             item { Text("✨ Neu seit deinem letzten Besuch", fontWeight = FontWeight.Bold, color = Gold) }
             items(newOnes, key = { "n_" + it.slug }) { p ->
-                PortCard(p, true, games.firstOrNull { it.link == p.url }?.status, { open(ctx, p.url) }, { adding = p })
+                PortCard(p, true, games.firstOrNull { it.link == p.url }?.status, { vm.openPort.value = p.slug }, { adding = p })
             }
             item { Text("Alle Ports – zuletzt aktualisiert zuerst", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp)) }
         }
         items(list.filter { it !in newOnes }, key = { it.slug }) { p ->
-            PortCard(p, false, games.firstOrNull { it.link == p.url }?.status, { open(ctx, p.url) }, { adding = p })
+            PortCard(p, false, games.firstOrNull { it.link == p.url }?.status, { vm.openPort.value = p.slug }, { adding = p })
         }
         if (list.isNotEmpty()) item {
             TextButton(onClick = { open(ctx, "https://questports.com/") }) { Text("Alles auf QuestPorts.com ansehen") }
@@ -224,7 +224,7 @@ private fun PortCard(p: Port, isNew: Boolean, have: Status?, onOpen: () -> Unit,
                 p.updated.takeIf { it > 0 }?.let { "aktualisiert " + DateUtils.getRelativeTimeSpanString(it) },
             ).joinToString(" · ")
             if (meta.isNotEmpty()) Text(meta, color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (p.description.isNotBlank()) GermanText(p.description, keep = listOf(p.title, p.originalGame), color = Muted, fontSize = 12.sp, maxLines = 3)
+            if (p.description.isNotBlank()) GermanText(p.description, keep = listOf(p.title, p.originalGame, p.developer).filter { it.isNotBlank() }, color = Muted, fontSize = 12.sp, maxLines = 3)
         }
         if (have != null) Badge(have.emoji, statusColor(have))
         else TextButton(onClick = onAdd) { Text("+") }

@@ -41,8 +41,8 @@ object German {
 
     fun init(c: Context) {
         if (file != null) return
-        file = File(c.filesDir, "translations2.json")
-        File(c.filesDir, "translations.json").delete() // alte Übersetzungen ohne Namensschutz
+        file = File(c.filesDir, "translations3.json")
+        File(c.filesDir, "translations.json").delete(); File(c.filesDir, "translations2.json").delete() // alte Übersetzungen ohne Schutz
         enabled = c.getSharedPreferences(ReleaseWorker.PREFS, Context.MODE_PRIVATE).getBoolean("translate", true)
     }
 
@@ -133,7 +133,28 @@ object German {
             .findAll(text).map { it.groupValues[1].trim() }.filter { it.length >= 5 }.toList()
     }
 
+    /** Technisches, das nie übersetzt werden darf: Code, Links, Pfade, Dateinamen, Tastenkürzel */
+    private val technical = listOf(
+        Regex("`[^`]+`"),
+        Regex("\\]\\([^)\\s]+\\)"),
+        Regex("https?://[^\\s)\\]]+"),
+        Regex("(?:/sdcard|/storage|/data|Android/|[A-Za-z]:\\\\)[^\\s,;)]*"),
+        Regex("\\b[\\w.-]+/[\\w./-]+\\b"),
+        Regex("\\b[\\w-]+\\.(?:pk3|pk4|apk|obb|iso|zip|7z|rar|exe|xex|bin|cue|chd|wad|pak|ini|cfg|json|txt|dat|rom|z64|n64|nds|gba|gcm|rvz|wbfs|cso|vpk|xbe|elf)\\b", RegexOption.IGNORE_CASE),
+        Regex("\\b[A-Z]{2,5}-\\d{3,5}\\b"),
+    )
+
     private fun protect(text: String, keep: Collection<String>): Pair<String, List<String>> {
+        var tech = text
+        val used0 = ArrayList<String>()
+        for (r in technical) {
+            tech = r.replace(tech) { m -> val i = used0.size; used0 += m.value; "[$i]" }
+        }
+        val (t2, used2) = protectNames(tech, keep, used0.size)
+        return t2 to (used0 + used2)
+    }
+
+    private fun protectNames(text: String, keep: Collection<String>, offset: Int): Pair<String, List<String>> {
         val names = (keep.map { it.trim() } + keep.mapNotNull { k -> k.substringBefore(':').trim().takeIf { it != k.trim() } } +
             known.filter { text.contains(it, ignoreCase = true) } + autoNames(text))
             .filter { it.length >= 3 && text.contains(it, ignoreCase = true) }
@@ -143,7 +164,7 @@ object German {
         for (n in names) {
             val r = Regex(Regex.escape(n), RegexOption.IGNORE_CASE)
             val m = r.find(t) ?: continue
-            val idx = used.size
+            val idx = offset + used.size
             used += m.value
             t = r.replace(t, "[$idx]")
         }
@@ -167,6 +188,7 @@ object German {
                 val parts = ArrayList<String>()
                 for (line in prot.split("\n")) parts += if (line.isBlank()) line else translator.translate(line).await()
                 restore(parts.joinToString("\n"), used)
+                    .replace(Regex("\\*\\*\\s*(.+?)\\s*\\*\\*"), "**$1**")
             }
             synchronized(this) { map()[text] = out }
             scheduleSave()

@@ -63,6 +63,8 @@ fun GermanText(
     modifier: Modifier = Modifier,
     /** Namen, die nicht übersetzt werden dürfen (z. B. Spieltitel) */
     keep: List<String> = emptyList(),
+    /** auch kurze Texte übersetzen, die nicht eindeutig englisch aussehen */
+    force: Boolean = false,
     color: Color = Color.Unspecified,
     fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null,
@@ -70,7 +72,8 @@ fun GermanText(
     lineHeight: TextUnit = TextUnit.Unspecified,
 ) {
     val shown by produceState(German.cached(text) ?: text, text) {
-        if (German.enabled && German.looksEnglish(text) && German.cached(text) == null) value = German.translate(text, keep = keep)
+        if (German.enabled && (force || German.looksEnglish(text)) && German.cached(text) == null)
+            value = German.translate(text, force = force, keep = keep)
     }
     Text(shown, modifier = modifier, color = color, fontSize = fontSize, fontWeight = fontWeight,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis, lineHeight = lineHeight)

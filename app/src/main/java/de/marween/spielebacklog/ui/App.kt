@@ -79,6 +79,15 @@ fun BacklogRoot(vm: AppViewModel, tab: Int, setTab: (Int) -> Unit) {
 
     LaunchedEffect(msg) { msg?.let { snack.showSnackbar(it); vm.message.value = null } }
 
+    val portSlug by vm.openPort.collectAsStateWithLifecycle()
+    val portsState by vm.ports.collectAsStateWithLifecycle()
+    val port = portSlug?.let { s -> portsState.data?.firstOrNull { it.slug == s } }
+    if (port != null) {
+        BackHandler { vm.openPort.value = null }
+        PortScreen(vm, port, snack) { vm.openPort.value = null }
+        return
+    }
+
     val open = games.firstOrNull { it.id == openId }
     if (open != null) {
         BackHandler { vm.openGame.value = null }

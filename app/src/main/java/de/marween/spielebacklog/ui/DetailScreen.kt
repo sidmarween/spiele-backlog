@@ -214,7 +214,7 @@ fun DetailScreen(vm: AppViewModel, g: Game, snack: SnackbarHostState, onBack: ()
                     OutlinedButton(onClick = { open("https://www.meta.com/de-de/experiences/search/?q=" + Uri.encode(g.title)) }) { Text("Meta Store") }
                 }
                 if (g.link.contains("questports.com")) {
-                    OutlinedButton(onClick = { open(g.link) }) { Text("QuestPorts-Anleitung") }
+                    Button(onClick = { vm.openPortFor(g.link) }) { Text("Installationsanleitung (deutsch)") }
                 }
                 OutlinedButton(onClick = {
                     val video = de.marween.spielebacklog.Art.cached(de.marween.spielebacklog.Art.keyFor(g.wd, g.title))?.trailer ?: ""

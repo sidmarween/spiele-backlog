@@ -24,6 +24,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val games: StateFlow<List<Game>> = store.games
     val message = MutableStateFlow<String?>(null)
     val openGame = MutableStateFlow<String?>(null)
+    /** Geöffnete QuestPorts-Seite (Slug) */
+    val openPort = MutableStateFlow<String?>(null)
+
+    fun openPortFor(link: String) {
+        val slug = link.substringAfter("/ports/", "").substringBefore('?').trim('/')
+        if (slug.isBlank()) return
+        loadPorts()
+        openPort.value = slug
+    }
 
     init {
         viewModelScope.launch { games.collect { list -> German.addKnown(list.map { it.title }) } }
