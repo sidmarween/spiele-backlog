@@ -1,0 +1,107 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
+package de.marween.spielebacklog.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import de.marween.spielebacklog.Platforms
+import de.marween.spielebacklog.Status
+
+@Composable
+fun Cover(url: String, title: String, modifier: Modifier, corner: Int = 12) {
+    Box(
+        modifier.clip(RoundedCornerShape(corner.dp)).background(CardHigh),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(title.take(1).uppercase(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Muted)
+        if (url.isNotBlank()) AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+fun Badge(text: String, color: Color = Blue) {
+    Box(
+        Modifier.clip(RoundedCornerShape(8.dp)).background(color.copy(alpha = 0.18f))
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    ) { Text(text, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+fun platformColor(p: String): Color = when (p) {
+    "PS5", Platforms.PS5 -> Blue
+    "PSVR2", Platforms.PSVR2 -> Violet
+    "Quest", Platforms.QUEST, Platforms.PORT -> Green
+    else -> Muted
+}
+
+fun statusColor(s: Status): Color = when (s) {
+    Status.PLAYING -> Blue
+    Status.BACKLOG -> Violet
+    Status.WISHLIST -> Gold
+    Status.DONE -> Green
+    Status.PAUSED -> Muted
+    Status.DROPPED -> Danger
+}
+
+/** Fragt Status und Plattform ab, bevor ein Spiel in die Bibliothek kommt. */
+@Composable
+fun AddDialog(
+    title: String,
+    platformDefault: String,
+    statusDefault: Status = Status.BACKLOG,
+    showPlatform: Boolean = true,
+    onDismiss: () -> Unit,
+    onAdd: (Status, String) -> Unit,
+) {
+    var status by remember { mutableStateOf(statusDefault) }
+    var platform by remember { mutableStateOf(platformDefault) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Wohin damit?", color = Muted, fontSize = 13.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Status.entries.forEach { s ->
+                        FilterChip(selected = status == s, onClick = { status = s }, label = { Text("${s.emoji} ${s.label}") })
+                    }
+                }
+                if (showPlatform) {
+                    Text("Plattform", color = Muted, fontSize = 13.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        Platforms.all.forEach { p ->
+                            FilterChip(selected = platform == p, onClick = { platform = p }, label = { Text("${Platforms.emoji(p)} $p") })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onAdd(status, platform); onDismiss() }) { Text("Hinzufügen") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } }
+    )
+}
