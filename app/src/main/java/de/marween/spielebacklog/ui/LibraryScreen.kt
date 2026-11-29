@@ -178,6 +178,11 @@ fun GameCard(g: Game, now: Long, onClick: () -> Unit, onSession: () -> Unit) {
                 else if (g.status == Status.WISHLIST && g.year > 0) add("${g.year}")
             }.joinToString(" · ")
             if (info.isNotEmpty()) Text(info, color = Muted, fontSize = 13.sp)
+            if (de.marween.spielebacklog.ReleaseWorker.watched(g) && g.status == Status.WISHLIST && (g.release == 0L || g.release > now - 86400_000L)) {
+                val txt = if (g.releasePrec >= 11 && g.release > 0) "🔔 Erinnerung am ${GameData.fmtRelease(g.release, g.releasePrec)}"
+                    else "🔔 Erinnerung, sobald es erscheint"
+                Text(txt, color = Gold, fontSize = 12.sp)
+            }
             if (g.sessionStart > 0) {
                 Text("▶ läuft seit ${fmtMinutes(((now - g.sessionStart) / 60000).toInt().coerceAtLeast(0))}", color = Green, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }

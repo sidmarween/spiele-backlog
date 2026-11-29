@@ -56,6 +56,8 @@ data class Game(
     val sessionStart: Long = 0,
     /** Link, z. B. QuestPorts-Seite */
     val link: String = "",
+    /** Steam-App-ID: zeigt zuverlässig, wann ein Spiel erschienen ist */
+    val steam: String = "",
     val notifiedRelease: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis(),
 ) {
@@ -67,7 +69,7 @@ data class Game(
         put("genres", JSONArray(genres)); put("developer", developer); put("platform", platform)
         put("status", status.name); put("rating", rating); put("minutes", minutes); put("progress", progress)
         put("platinum", platinum); put("notes", notes); put("addedAt", addedAt); put("startedAt", startedAt)
-        put("finishedAt", finishedAt); put("sessionStart", sessionStart); put("link", link)
+        put("finishedAt", finishedAt); put("sessionStart", sessionStart); put("link", link); put("steam", steam)
         put("notifiedRelease", notifiedRelease); put("updatedAt", updatedAt)
     }
 
@@ -97,6 +99,7 @@ data class Game(
                 finishedAt = o.optLong("finishedAt"),
                 sessionStart = o.optLong("sessionStart"),
                 link = o.optString("link"),
+                steam = o.optString("steam"),
                 notifiedRelease = o.optBoolean("notifiedRelease"),
                 updatedAt = o.optLong("updatedAt", System.currentTimeMillis()),
             )

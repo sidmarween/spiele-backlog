@@ -91,6 +91,14 @@ object Art {
         return Info(steamCover(id, d.optString("header_image")), text, id, trailer.replace("http://", "https://"))
     }
 
+    /** Steam: (schon erschienen?, Datumstext auf Englisch wie „Dec 5, 2026“ / „Q1 2027“) */
+    suspend fun steamRelease(id: String): Pair<Boolean, String>? {
+        val url = "https://store.steampowered.com/api/appdetails?l=english&cc=us&filters=release_date&appids=$id"
+        val d = JSONObject(Net.get(url, "application/json", ua = Net.BROWSER_UA)).optJSONObject(id)?.optJSONObject("data") ?: return null
+        val r = d.optJSONObject("release_date") ?: return null
+        return !r.optBoolean("coming_soon", true) to r.optString("date")
+    }
+
     fun cached(key: String): Info? = mem[key] ?: prefs?.getString(key, null)?.let { s ->
         runCatching {
             val o = JSONObject(s)

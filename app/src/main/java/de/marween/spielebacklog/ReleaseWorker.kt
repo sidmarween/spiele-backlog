@@ -33,37 +33,90 @@ class ReleaseWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
     override suspend fun doWork(): Result {
         val c = applicationContext
         German.init(c)
+        Art.init(c)
         val store = GameStore.get(c)
         val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        runCatching { releases(c, store) }
-        if (prefs.getBoolean("notifyPorts", true)) runCatching { ports(c) }
+        val quick = inputData.getBoolean("quick", false)
+        if (!quick) runCatching { refreshDates(c, store) }
+        runCatching { notifyDue(c, store) }
+        scheduleExact(c, store.games.value)
+        if (!quick && prefs.getBoolean("notifyPorts", true)) runCatching { ports(c) }
         return Result.success()
     }
 
-    private suspend fun releases(c: Context, store: GameStore) {
+    /**
+     * Termine aller noch nicht erschienenen Spiele auf Wunschliste/Backlog auffrischen:
+     * Wikidata, Steam (zeigt sicher, ob ein Spiel draußen ist) und die VR-Listen.
+     */
+    private suspend fun refreshDates(c: Context, store: GameStore) {
         val now = System.currentTimeMillis()
-        val pending = store.games.value.filter {
-            it.wd.isNotBlank() && !it.notifiedRelease && it.status in setOf(Status.WISHLIST, Status.BACKLOG) &&
-                (it.release == 0L || it.release > now - 86400_000L * 2)
+        val pending = store.games.value.filter { watched(it) && (it.release == 0L || it.releasePrec < 11 || it.release > now - 2 * 86400_000L) }
+        if (pending.isEmpty()) return
+        val found = HashMap<String, Pair<Long, Int>>() // Spiel-ID -> (Datum, Genauigkeit)
+        val released = HashSet<String>()
+        val steamIds = HashMap<String, String>()
+        fun offer(id: String, d: Pair<Long, Int>) {
+            val cur = found[id]
+            if (cur == null || d.second > cur.second || (d.second == cur.second && d.first != cur.first)) found[id] = d
         }
-        if (pending.isNotEmpty()) {
-            val dates = runCatching { GameData.releaseDates(pending.map { it.wd }) }.getOrDefault(emptyMap())
-            store.update { list ->
-                list.map { g ->
-                    val d = dates[g.wd]
-                    if (d != null && g in pending && (d.first != g.release || d.second != g.releasePrec))
-                        g.copy(release = d.first, releasePrec = d.second) else g
-                }
+        // 1) Wikidata
+        val wd = pending.filter { it.wd.isNotBlank() }
+        runCatching { GameData.releaseDates(wd.map { it.wd }) }.getOrNull()?.let { dates ->
+            wd.forEach { g -> dates[g.wd]?.let { offer(g.id, it) } }
+        }
+        // 2) VR-Listen (UploadVR, PSVR2-Wikipedia)
+        val vr = runCatching { VrReleases.uploadVr(c, true) }.getOrDefault(emptyList()) +
+            runCatching { VrReleases.psvr2Wiki(c, false) }.getOrDefault(emptyList())
+        if (vr.isNotEmpty()) {
+            val byName = vr.associateBy { VrReleases.norm(it.hit.title) }
+            pending.forEach { g -> byName[VrReleases.norm(g.title)]?.let { u -> if (u.hit.releasePrec > 0) offer(g.id, u.hit.release to u.hit.releasePrec) } }
+        }
+        // 3) Steam
+        for (g in pending.take(40)) {
+            val id = g.steam.ifBlank { runCatching { Art.find(Art.keyFor(g.wd, g.title), g.title, link = g.link).steamId }.getOrDefault("") }
+            if (id.isBlank()) continue
+            steamIds[g.id] = id
+            val (out, text) = runCatching { Art.steamRelease(id) }.getOrNull() ?: continue
+            if (out) released += g.id
+            VrReleases.roughDate(text, null)?.let { offer(g.id, it) }
+        }
+        val todayStart = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = now; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val announce = ArrayList<Game>()
+        store.update { list ->
+            list.map { g ->
+                if (g !in pending) return@map g
+                var n = g
+                steamIds[g.id]?.let { if (n.steam.isBlank()) n = n.copy(steam = it) }
+                found[g.id]?.let { (d, p) -> if (d != n.release || p != n.releasePrec) n = n.copy(release = d, releasePrec = p) }
+                // Steam sagt „erschienen“, aber wir kennen kein passendes Datum → heute
+                if (g.id in released && (n.releasePrec < 11 || n.release > now)) n = n.copy(release = todayStart, releasePrec = 11)
+                // Termin steht neu fest (oder hat sich verschoben) → Bescheid geben
+                if (n.status == Status.WISHLIST && n.releasePrec >= 11 && n.release > now &&
+                    (g.releasePrec < 11 || dayKey(g.release) != dayKey(n.release))) announce += n
+                n
             }
         }
+        announce.forEach { g ->
+            notify(c, notifId(g, 2), "📅 Termin für ${g.title}", "Erscheint am ${GameData.fmtRelease(g.release, g.releasePrec)} – du wirst an dem Tag erinnert.")
+        }
+    }
+
+    private fun notifyDue(c: Context, store: GameStore) {
+        val now = System.currentTimeMillis()
         val today = dayKey(now)
         val due = store.games.value.filter {
-            !it.notifiedRelease && it.releasePrec >= 11 && it.release > 0 &&
-                it.status in setOf(Status.WISHLIST, Status.BACKLOG) && dayKey(it.release) <= today &&
-                now - it.release < 7 * 86400_000L
+            watched(it) && it.releasePrec >= 11 && it.release > 0 && dayKey(it.release) <= today &&
+                now - it.release < 14 * 86400_000L
         }
-        due.forEachIndexed { i, g ->
-            notify(c, 100 + i, "🎉 Heute erscheint ${g.title}", "Steht bei dir auf „${g.status.label}“.")
+        due.forEach { g ->
+            val heute = dayKey(g.release) == today
+            notify(c, notifId(g, 1),
+                if (heute) "🎉 Heute erscheint ${g.title}" else "🎉 ${g.title} ist erschienen",
+                "Steht auf deiner ${if (g.status == Status.WISHLIST) "Wunschliste" else "Backlog-Liste"}" +
+                    (if (g.platform.isNotBlank()) " (${g.platform})" else "") + ".")
         }
         if (due.isNotEmpty()) {
             val ids = due.map { it.id }.toSet()
@@ -89,6 +142,31 @@ class ReleaseWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 
     companion object {
         const val PREFS = "backlog"
+
+        /** Diese Spiele bekommen eine Erinnerung zum Erscheinen */
+        fun watched(g: Game) = !g.notifiedRelease && g.status in setOf(Status.WISHLIST, Status.BACKLOG)
+
+        private fun notifId(g: Game, kind: Int) = 1000 + kind * 100000 + (g.id.hashCode() and 0xFFFF)
+
+        /** Für jedes Spiel mit festem Termin eine Erinnerung am Erscheinungstag um 9 Uhr einplanen. */
+        fun scheduleExact(c: Context, games: List<Game>) {
+            val wm = WorkManager.getInstance(c)
+            val now = System.currentTimeMillis()
+            for (g in games) {
+                val name = "release_" + g.id
+                if (!watched(g) || g.releasePrec < 11 || g.release <= 0) { wm.cancelUniqueWork(name); continue }
+                val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = g.release }
+                val at = Calendar.getInstance(TimeZone.getTimeZone("Europe/Berlin")).apply {
+                    clear(); set(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH), 9, 0)
+                }.timeInMillis
+                if (at <= now) continue // fällig: erledigt der nächste Lauf
+                val req = androidx.work.OneTimeWorkRequestBuilder<ReleaseWorker>()
+                    .setInitialDelay(at - now, TimeUnit.MILLISECONDS)
+                    .setInputData(androidx.work.workDataOf("quick" to true))
+                    .build()
+                wm.enqueueUniqueWork(name, androidx.work.ExistingWorkPolicy.REPLACE, req)
+            }
+        }
         private const val CHANNEL = "releases"
 
         fun dayKey(ms: Long): Int {
@@ -97,10 +175,11 @@ class ReleaseWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
         }
 
         fun schedule(c: Context) {
-            val req = PeriodicWorkRequestBuilder<ReleaseWorker>(12, TimeUnit.HOURS)
+            val req = PeriodicWorkRequestBuilder<ReleaseWorker>(6, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            WorkManager.getInstance(c).enqueueUniquePeriodicWork("releases", ExistingPeriodicWorkPolicy.KEEP, req)
+            WorkManager.getInstance(c).enqueueUniquePeriodicWork("releases6", ExistingPeriodicWorkPolicy.KEEP, req)
+            WorkManager.getInstance(c).cancelUniqueWork("releases")
         }
 
         fun notify(c: Context, id: Int, title: String, text: String, tab: Int = 0) {

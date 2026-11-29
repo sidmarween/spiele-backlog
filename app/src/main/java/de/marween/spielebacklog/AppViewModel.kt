@@ -159,9 +159,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             progress = if (status == Status.DONE) 100 else 0,
             notifiedRelease = h.release in 1..now,
             link = h.link.ifBlank { if (h.enTitle.isNotBlank()) "https://en.wikipedia.org/wiki/" + h.enTitle.replace(' ', '_') else "" },
+            steam = h.steam,
         )
         store.upsert(g)
-        message.value = "${h.title} → ${status.label}"
+        message.value = if (status == Status.WISHLIST && !g.notifiedRelease) "${h.title} auf der Wunschliste – du wirst erinnert, sobald es erscheint 🔔"
+            else "${h.title} → ${status.label}"
+        ReleaseWorker.scheduleExact(ctx, listOf(g))
         if (g.cover.isBlank()) viewModelScope.launch {
             val a = Art.forHit(h)
             if (a.cover.isNotBlank()) store.find(g.id)?.let { cur -> if (cur.cover.isBlank()) store.upsert(cur.copy(cover = a.cover)) }
@@ -217,13 +220,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setStatus(g: Game, s: Status) {
+        if (s == Status.WISHLIST && g.status != Status.WISHLIST && (g.release == 0L || g.release > System.currentTimeMillis()))
+            message.value = "Du wirst erinnert, sobald ${g.title} erscheint 🔔"
         val now = System.currentTimeMillis()
         var n = g.copy(status = s)
         if (s == Status.PLAYING && g.startedAt == 0L) n = n.copy(startedAt = now)
         if (s == Status.DONE) n = n.copy(finishedAt = if (g.finishedAt == 0L) now else g.finishedAt, progress = 100)
         if (s != Status.DONE && g.status == Status.DONE) n = n.copy(finishedAt = 0)
         if (s != Status.PLAYING && g.sessionStart > 0) n = stopped(n)
+        // Wieder auf die Wunschliste, obwohl noch nicht erschienen → Erinnerung wieder scharf schalten
+        if (s == Status.WISHLIST && (n.release == 0L || n.release > System.currentTimeMillis())) n = n.copy(notifiedRelease = false)
         store.upsert(n)
+        ReleaseWorker.scheduleExact(ctx, listOf(n))
     }
 
     private fun stopped(g: Game): Game {

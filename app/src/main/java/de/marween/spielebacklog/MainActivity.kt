@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
         intent?.takeIf { it.hasExtra("tab") }?.let { tab.intValue = it.getIntExtra("tab", 0) }
         if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
         ReleaseWorker.schedule(this)
+        ReleaseWorker.scheduleExact(this, GameStore.get(this).games.value)
         setContent { BacklogTheme { BacklogRoot(vm, tab.intValue) { tab.intValue = it } } }
     }
 

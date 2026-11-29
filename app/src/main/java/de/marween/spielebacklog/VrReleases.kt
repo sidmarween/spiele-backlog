@@ -42,7 +42,7 @@ object VrReleases {
         "September", "Oktober", "November", "Dezember")
 
     /** Grobe Zeitangabe → (Sortier-Datum, Genauigkeit 9/10/11) */
-    private fun roughDate(text: String, fallbackYear: Int?): Pair<Long, Int>? {
+    fun roughDate(text: String, fallbackYear: Int?): Pair<Long, Int>? {
         val t = text.trim()
         val year = Regex("\\b(20\\d\\d)\\b").find(t)?.groupValues?.get(1)?.toInt() ?: fallbackYear ?: return null
         // „November 12“ / „Nov 12, 2026“
