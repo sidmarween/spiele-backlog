@@ -30,7 +30,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Spielen ohne Bild in der Bibliothek ein Cover nachreichen
         viewModelScope.launch {
             games.value.filter { it.cover.isBlank() && it.platform != Platforms.PORT }.take(40).forEach { g ->
-                val a = Art.find(g.wd.ifBlank { "t:" + g.title.lowercase() }, g.title)
+                val a = Art.find(Art.keyFor(g.wd, g.title), g.title)
                 if (a.cover.isNotBlank()) store.find(g.id)?.let { cur -> if (cur.cover.isBlank()) store.upsert(cur.copy(cover = a.cover)) }
             }
         }
@@ -254,6 +254,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             it.status == Status.BACKLOG && (it.release == 0L || it.release <= now) && (!vrOnly || Platforms.isVr(it.platform))
         }
         return pool.randomOrNull()
+    }
+
+    /** Steam-Infos (Trailer, ggf. Cover) für die Detailseite vorladen */
+    fun loadArt(g: Game) = viewModelScope.launch {
+        if (g.platform == Platforms.PORT) return@launch
+        val link = if (g.link.contains("wikipedia.org")) "" else g.link
+        val a = Art.find(Art.keyFor(g.wd, g.title), g.title, link = link)
+        if (g.cover.isBlank() && a.cover.isNotBlank()) store.find(g.id)?.let { store.upsert(it.copy(cover = a.cover)) }
     }
 
     // ---------- Wikipedia-Beschreibung ----------

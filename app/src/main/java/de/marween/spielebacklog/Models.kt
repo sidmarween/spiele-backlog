@@ -128,9 +128,11 @@ data class Hit(
     val whenText: String = "",
     /** Shop- oder Infoseite */
     val link: String = "",
+    /** Offizieller Trailer (Video-Datei aus Steam) */
+    val trailer: String = "",
 ) {
     /** Eindeutiger Schlüssel – auch für Spiele ohne Wikidata-Eintrag */
-    val key: String get() = wd.ifBlank { "t:" + title.lowercase().replace(Regex("[^a-z0-9]+"), "") }
+    val key: String get() = Art.keyFor(wd, title)
 }
 
 data class NewsItem(

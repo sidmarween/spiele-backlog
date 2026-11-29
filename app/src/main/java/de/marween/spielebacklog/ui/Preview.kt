@@ -104,7 +104,9 @@ fun GamePreviewSheet(
             }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { de.marween.spielebacklog.Links.trailer(ctx, h.title) }) { Text("Trailer") }
+                OutlinedButton(onClick = { de.marween.spielebacklog.Links.trailer(ctx, h.title, h.platforms, h.trailer) }) {
+                    Text(if (h.trailer.isNotBlank()) "▶ Trailer" else "Trailer")
+                }
                 if (h.link.isNotBlank())
                     OutlinedButton(onClick = { open(h.link) }) { Text(if (h.link.contains("meta.com")) "Meta Store" else "Infoseite") }
                 if (h.steam.isNotBlank())

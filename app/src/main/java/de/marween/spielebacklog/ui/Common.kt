@@ -90,6 +90,7 @@ fun rememberResolved(h: de.marween.spielebacklog.Hit): de.marween.spielebacklog.
         summary = if (h.summaryLang != "de" && a.text.isNotBlank()) a.text else h.summary,
         summaryLang = if (h.summaryLang != "de" && a.text.isNotBlank()) "de" else h.summaryLang,
         steam = h.steam.ifBlank { a.steamId },
+        trailer = h.trailer.ifBlank { a.trailer },
     )
 }
 

@@ -85,7 +85,7 @@ fun DetailScreen(vm: AppViewModel, g: Game, snack: SnackbarHostState, onBack: ()
     var confirmDelete by remember { mutableStateOf(false) }
     var editTime by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(g.id) { vm.loadSummary(g) }
+    LaunchedEffect(g.id) { vm.loadSummary(g); vm.loadArt(g) }
     LaunchedEffect(g.sessionStart) { while (g.sessionStart > 0) { now = System.currentTimeMillis(); delay(15_000) } }
     // Notizen speichern, sobald man kurz aufhört zu tippen
     LaunchedEffect(notes) {
@@ -216,7 +216,10 @@ fun DetailScreen(vm: AppViewModel, g: Game, snack: SnackbarHostState, onBack: ()
                 if (g.link.contains("questports.com")) {
                     OutlinedButton(onClick = { open(g.link) }) { Text("QuestPorts-Anleitung") }
                 }
-                OutlinedButton(onClick = { de.marween.spielebacklog.Links.trailer(ctx, g.title) }) { Text("Trailer") }
+                OutlinedButton(onClick = {
+                    val video = de.marween.spielebacklog.Art.cached(de.marween.spielebacklog.Art.keyFor(g.wd, g.title))?.trailer ?: ""
+                    de.marween.spielebacklog.Links.trailer(ctx, g.title, listOf(g.platform), video)
+                }) { Text("Trailer") }
                 OutlinedButton(onClick = { open("https://www.google.com/search?q=" + Net.enc(g.title + " Komplettlösung")) }) { Text("Komplettlösung") }
             }
             Spacer(Modifier.height(24.dp))

@@ -20,9 +20,25 @@ object Links {
         }
     }
 
-    /** Trailer: direkt in der YouTube-App suchen, sonst im Browser. */
-    fun trailer(ctx: Context, title: String) {
-        val q = "$title trailer deutsch"
+    /**
+     * Trailer: offizielles Steam-Video, wenn vorhanden – sonst gezielte YouTube-Suche
+     * mit exaktem Namen und „VR game“/Plattform, damit z. B. bei „Automa“ nicht der Film „Automata“ kommt.
+     */
+    fun trailer(ctx: Context, title: String, platforms: Collection<String> = emptyList(), video: String = "") {
+        if (video.startsWith("https://")) {
+            val type = if (video.contains(".m3u8")) "application/x-mpegURL" else if (video.contains(".webm")) "video/webm" else "video/mp4"
+            val i = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(video), type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { ctx.startActivity(i); return } catch (_: Exception) { /* kein Videoplayer → YouTube */ }
+        }
+        val vr = platforms.any { it.contains("Quest", true) || it.contains("VR", true) }
+        val ps = platforms.any { it.startsWith("PS") }
+        val suffix = when {
+            vr && platforms.any { it == "PSVR2" } && platforms.none { it.contains("Quest", true) } -> "PS VR2 game trailer"
+            vr -> "VR game trailer"
+            ps -> "PS5 game trailer"
+            else -> "game trailer"
+        }
+        val q = "\"$title\" $suffix"
         val yt = Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube")
             .putExtra("query", q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         try {

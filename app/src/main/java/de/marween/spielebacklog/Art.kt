@@ -13,7 +13,10 @@ import java.util.concurrent.ConcurrentHashMap
  * und Beschreibungen auf Deutsch. Ergebnisse werden auf dem Handy gemerkt.
  */
 object Art {
-    data class Info(val cover: String, val text: String, val steamId: String)
+    data class Info(val cover: String, val text: String, val steamId: String, val trailer: String = "")
+
+    /** Gleicher Schlüssel für Treffer und Bibliotheks-Spiele */
+    fun keyFor(wd: String, title: String) = wd.ifBlank { "t:" + title.lowercase().replace(Regex("[^a-z0-9]+"), "") }
 
     private val mem = ConcurrentHashMap<String, Info>()
     private val sem = Semaphore(4)
@@ -23,7 +26,8 @@ object Art {
     fun init(c: Context) {
         if (prefs == null) {
             c.deleteSharedPreferences("art") // alte Ergebnisse ohne Seiten-/Wikipedia-Suche
-            prefs = c.getSharedPreferences("art2", Context.MODE_PRIVATE)
+            c.deleteSharedPreferences("art2") // ohne Trailer
+            prefs = c.getSharedPreferences("art3", Context.MODE_PRIVATE)
         }
     }
 
@@ -71,7 +75,20 @@ object Art {
         val root = JSONObject(Net.get(url, "application/json", ua = Net.BROWSER_UA)).optJSONObject(id) ?: return Info(steamCover(id), "", id)
         val d = root.optJSONObject("data") ?: return Info(steamCover(id), "", id)
         val text = News.clean(d.optString("short_description"))
-        return Info(steamCover(id, d.optString("header_image")), text, id)
+        // Offizieller Trailer aus dem Steam-Shop (bevorzugt der als „highlight“ markierte)
+        val movies = d.optJSONArray("movies")
+        var trailer = ""
+        if (movies != null) {
+            val list = (0 until movies.length()).map { movies.getJSONObject(it) }
+            val m = list.firstOrNull { it.optBoolean("highlight") } ?: list.firstOrNull()
+            if (m != null) {
+                trailer = m.optJSONObject("mp4")?.let { it.optString("max").ifBlank { it.optString("480") } }
+                    ?: m.optJSONObject("webm")?.let { it.optString("max").ifBlank { it.optString("480") } }
+                    ?: ""
+                if (trailer.isBlank()) trailer = m.optString("hls_h264")
+            }
+        }
+        return Info(steamCover(id, d.optString("header_image")), text, id, trailer.replace("http://", "https://"))
     }
 
     fun cached(key: String): Info? = mem[key] ?: prefs?.getString(key, null)?.let { s ->
@@ -79,14 +96,14 @@ object Art {
             val o = JSONObject(s)
             // Leere Ergebnisse nach 7 Tagen erneut versuchen
             if (o.optString("cover").isBlank() && System.currentTimeMillis() - o.optLong("at") > 7 * 86400_000L) null
-            else Info(o.optString("cover"), o.optString("text"), o.optString("steam")).also { mem[key] = it }
+            else Info(o.optString("cover"), o.optString("text"), o.optString("steam"), o.optString("trailer")).also { mem[key] = it }
         }.getOrNull()
     }
 
     private fun store(key: String, i: Info) {
         mem[key] = i
         prefs?.edit()?.putString(key, JSONObject().apply {
-            put("cover", i.cover); put("text", i.text); put("steam", i.steamId); put("at", System.currentTimeMillis())
+            put("cover", i.cover); put("text", i.text); put("steam", i.steamId); put("trailer", i.trailer); put("at", System.currentTimeMillis())
         }.toString())?.apply()
     }
 
@@ -133,11 +150,11 @@ object Art {
         return sem.withPermit {
             cached(key)?.let { return@withPermit it }
             var netOk = false
-            var cover = ""; var text = ""; var id = steamId; var articleText = ""
+            var cover = ""; var text = ""; var id = steamId; var articleText = ""; var trailer = ""
             runCatching {
                 if (id.isBlank()) id = search(title) ?: ""
                 netOk = true
-                if (id.isNotBlank()) details(id).let { cover = it.cover; text = it.text }
+                if (id.isNotBlank()) details(id).let { cover = it.cover; text = it.text; trailer = it.trailer }
             }
             if ((cover.isBlank() || text.isBlank()) && link.startsWith("http") && !link.contains("store.steampowered")) runCatching {
                 val (img, desc) = pageMeta(link)
@@ -154,7 +171,7 @@ object Art {
                 }
             }
             if (text.isBlank()) text = articleText // Artikel-Anreißer als letzte Wahl
-            val info = Info(cover, text, id)
+            val info = Info(cover, text, id, trailer)
             if (netOk) store(key, info) // Netzfehler: nicht merken, später neu versuchen
             info
         }
