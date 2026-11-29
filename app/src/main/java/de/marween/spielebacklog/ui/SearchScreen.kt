@@ -123,7 +123,7 @@ fun HitRow(hit: Hit, have: Status?, subtitle: String? = null, onClick: () -> Uni
             val meta = subtitle ?: listOfNotNull(h.year.takeIf { it > 0 }?.toString(), h.developer.ifBlank { null }, h.genres.firstOrNull()).joinToString(" · ")
             if (meta.isNotEmpty()) Text(meta, color = if (subtitle != null) Gold else Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val about = h.summary.ifBlank { h.desc }
-            if (about.isNotBlank()) GermanText(about, color = Muted, fontSize = 12.sp, maxLines = 2)
+            if (about.isNotBlank()) GermanText(about, keep = listOf(h.title), color = Muted, fontSize = 12.sp, maxLines = 2)
             if (h.platforms.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 h.platforms.take(5).forEach { Badge(it, platformColor(it)) }
             }

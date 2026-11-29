@@ -58,7 +58,7 @@ fun GamePreviewSheet(
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var status by remember { mutableStateOf(statusDefault) }
     var platform by remember { mutableStateOf(platformDefault) }
-    fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    fun open(url: String) = de.marween.spielebacklog.Links.open(ctx, url)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(
@@ -83,11 +83,11 @@ fun GamePreviewSheet(
                 }
             }
             val text = h.summary.ifBlank { h.desc }
-            if (text.isNotBlank()) GermanText(text, lineHeight = 21.sp)
+            if (text.isNotBlank()) GermanText(text, keep = listOf(h.title), lineHeight = 21.sp)
             else Text("Zu diesem Spiel gibt es noch keine Beschreibung.", color = Muted)
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { open("https://www.youtube.com/results?search_query=" + Net.enc(h.title + " trailer deutsch")) }) { Text("Trailer") }
+                OutlinedButton(onClick = { de.marween.spielebacklog.Links.trailer(ctx, h.title) }) { Text("Trailer") }
                 if (h.steam.isNotBlank())
                     OutlinedButton(onClick = { open("https://store.steampowered.com/app/${h.steam}/") }) { Text("Steam") }
                 if (h.platforms.any { it == "PS5" || it == "PSVR2" })

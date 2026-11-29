@@ -92,7 +92,7 @@ fun DetailScreen(vm: AppViewModel, g: Game, snack: SnackbarHostState, onBack: ()
         if (notes != g.notes) { delay(800); vm.find(g.id)?.let { vm.update(it.copy(notes = notes)) } }
     }
 
-    fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    fun open(url: String) = de.marween.spielebacklog.Links.open(ctx, url)
 
     Scaffold(
         topBar = {
@@ -201,7 +201,7 @@ fun DetailScreen(vm: AppViewModel, g: Game, snack: SnackbarHostState, onBack: ()
 
             summaries[g.id]?.let { s ->
                 Section("Über das Spiel")
-                GermanText(s.text, lineHeight = 21.sp)
+                GermanText(s.text, keep = listOf(g.title), lineHeight = 21.sp)
                 if (s.url.isNotBlank()) TextButton(onClick = { open(s.url) }) { Text("Weiterlesen bei Wikipedia") }
             }
 
@@ -216,7 +216,7 @@ fun DetailScreen(vm: AppViewModel, g: Game, snack: SnackbarHostState, onBack: ()
                 if (g.link.contains("questports.com")) {
                     OutlinedButton(onClick = { open(g.link) }) { Text("QuestPorts-Anleitung") }
                 }
-                OutlinedButton(onClick = { open("https://www.youtube.com/results?search_query=" + Net.enc(g.title + " trailer deutsch")) }) { Text("Trailer") }
+                OutlinedButton(onClick = { de.marween.spielebacklog.Links.trailer(ctx, g.title) }) { Text("Trailer") }
                 OutlinedButton(onClick = { open("https://www.google.com/search?q=" + Net.enc(g.title + " Komplettlösung")) }) { Text("Komplettlösung") }
             }
             Spacer(Modifier.height(24.dp))

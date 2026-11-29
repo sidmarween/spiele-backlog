@@ -41,7 +41,8 @@ object German {
 
     fun init(c: Context) {
         if (file != null) return
-        file = File(c.filesDir, "translations.json")
+        file = File(c.filesDir, "translations2.json")
+        File(c.filesDir, "translations.json").delete() // alte Übersetzungen ohne Namensschutz
         enabled = c.getSharedPreferences(ReleaseWorker.PREFS, Context.MODE_PRIVATE).getBoolean("translate", true)
     }
 
@@ -112,8 +113,48 @@ object German {
 
     fun cached(text: String): String? = if (!enabled) null else synchronized(this) { map()[text] }
 
+    /** Namen, die nie übersetzt werden (Spiele aus Bibliothek, Neu & bald, Ports, Marken). */
+    private val known = java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply {
+        addAll(listOf("PlayStation Plus", "PlayStation Store", "PlayStation VR2", "PlayStation 5", "PlayStation",
+            "PS VR2", "PSVR2", "PS5", "Meta Quest 3S", "Meta Quest 3", "Meta Quest", "Quest 3", "Horizon Store",
+            "Steam", "SteamVR", "Xbox", "Nintendo Switch", "Game Pass", "Early Access", "Team Beef", "SideQuest"))
+    }
+
+    fun addKnown(names: Collection<String>) {
+        names.forEach { n -> val t = n.trim(); if (t.length >= 3) known += t }
+    }
+
+    /** Wörter mit Großbuchstaben in Folge (z. B. „The Great Villainess“), wenn der Text kein Titel-Satz ist. */
+    private fun autoNames(text: String): List<String> {
+        val words = text.split(Regex("\\s+")).filter { it.any(Char::isLetter) }
+        val caps = words.count { it.first().isUpperCase() }
+        if (words.isEmpty() || caps.toDouble() / words.size > 0.5) return emptyList() // Überschrift in Title Case
+        return Regex("(?<![.!?]\\s)(?<!^)\\b([A-Z][\\w'’]*(?:[ :\\-–]+(?:of|the|and|in|on|to|&)?\\s*[A-Z0-9][\\w'’]*)+)")
+            .findAll(text).map { it.groupValues[1].trim() }.filter { it.length >= 5 }.toList()
+    }
+
+    private fun protect(text: String, keep: Collection<String>): Pair<String, List<String>> {
+        val names = (keep.map { it.trim() } + keep.mapNotNull { k -> k.substringBefore(':').trim().takeIf { it != k.trim() } } +
+            known.filter { text.contains(it, ignoreCase = true) } + autoNames(text))
+            .filter { it.length >= 3 && text.contains(it, ignoreCase = true) }
+            .distinct().sortedByDescending { it.length }.take(25)
+        var t = text
+        val used = ArrayList<String>()
+        for (n in names) {
+            val r = Regex(Regex.escape(n), RegexOption.IGNORE_CASE)
+            val m = r.find(t) ?: continue
+            val idx = used.size
+            used += m.value
+            t = r.replace(t, "[$idx]")
+        }
+        return t to used
+    }
+
+    private fun restore(text: String, used: List<String>): String =
+        Regex("\\[\\s*(\\d+)\\s*\\]").replace(text) { m -> used.getOrNull(m.groupValues[1].toInt()) ?: m.value }
+
     /** Gibt den Text auf Deutsch zurück – oder unverändert, wenn er schon deutsch ist oder es nicht klappt. */
-    suspend fun translate(text: String, force: Boolean = false): String {
+    suspend fun translate(text: String, force: Boolean = false, keep: Collection<String> = emptyList()): String {
         if (!enabled || text.isBlank() || (!force && !looksEnglish(text))) return text
         cached(text)?.let { return it }
         return runCatching {
@@ -122,9 +163,10 @@ object German {
                     translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
                     modelReady = true
                 }
+                val (prot, used) = protect(text, keep)
                 val parts = ArrayList<String>()
-                for (line in text.split("\n")) parts += if (line.isBlank()) line else translator.translate(line).await()
-                parts.joinToString("\n")
+                for (line in prot.split("\n")) parts += if (line.isBlank()) line else translator.translate(line).await()
+                restore(parts.joinToString("\n"), used)
             }
             synchronized(this) { map()[text] = out }
             scheduleSave()

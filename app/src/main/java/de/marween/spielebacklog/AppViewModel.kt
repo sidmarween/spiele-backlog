@@ -26,6 +26,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val openGame = MutableStateFlow<String?>(null)
 
     init {
+        viewModelScope.launch { games.collect { list -> German.addKnown(list.map { it.title }) } }
         // Spielen ohne Bild in der Bibliothek ein Cover nachreichen
         viewModelScope.launch {
             games.value.filter { it.cover.isBlank() && it.platform != Platforms.PORT }.take(40).forEach { g ->
@@ -63,7 +64,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         upcoming.value = upcoming.value.copy(loading = true, error = null)
         viewModelScope.launch {
             upcoming.value = try {
-                Loadable(data = GameData.upcoming(ctx, force))
+                Loadable(data = GameData.upcoming(ctx, force).also { l -> German.addKnown(l.map { it.hit.title }) })
             } catch (e: Exception) {
                 upcoming.value.copy(loading = false, error = "Termine konnten nicht geladen werden: ${e.localizedMessage ?: ""}")
             }
@@ -95,6 +96,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             ports.value = try {
                 val list = News.ports(ctx, force)
+                German.addKnown(list.map { it.title } + list.map { it.originalGame })
                 if (seenPorts.value == null) { // erster Besuch: nichts als neu markieren
                     val all = list.map { it.slug }.toSet()
                     prefs.edit().putStringSet("seenPorts", all).putStringSet("knownPorts", all).apply()

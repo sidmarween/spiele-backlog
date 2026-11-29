@@ -61,6 +61,8 @@ fun Cover(url: String, title: String, modifier: Modifier, corner: Int = 12) {
 fun GermanText(
     text: String,
     modifier: Modifier = Modifier,
+    /** Namen, die nicht übersetzt werden dürfen (z. B. Spieltitel) */
+    keep: List<String> = emptyList(),
     color: Color = Color.Unspecified,
     fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null,
@@ -68,7 +70,7 @@ fun GermanText(
     lineHeight: TextUnit = TextUnit.Unspecified,
 ) {
     val shown by produceState(German.cached(text) ?: text, text) {
-        if (German.enabled && German.looksEnglish(text) && German.cached(text) == null) value = German.translate(text)
+        if (German.enabled && German.looksEnglish(text) && German.cached(text) == null) value = German.translate(text, keep = keep)
     }
     Text(shown, modifier = modifier, color = color, fontSize = fontSize, fontWeight = fontWeight,
         maxLines = maxLines, overflow = TextOverflow.Ellipsis, lineHeight = lineHeight)
