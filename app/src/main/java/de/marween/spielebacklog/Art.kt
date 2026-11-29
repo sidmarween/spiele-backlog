@@ -133,7 +133,7 @@ object Art {
         return sem.withPermit {
             cached(key)?.let { return@withPermit it }
             var netOk = false
-            var cover = ""; var text = ""; var id = steamId
+            var cover = ""; var text = ""; var id = steamId; var articleText = ""
             runCatching {
                 if (id.isBlank()) id = search(title) ?: ""
                 netOk = true
@@ -144,7 +144,7 @@ object Art {
                 netOk = true
                 // Artikel-Seiten (UploadVR) nur fürs Bild, die Beschreibung dort ist oft ein Newstext
                 if (cover.isBlank() && img.isNotBlank()) cover = img
-                if (text.isBlank() && desc.length >= 40 && !link.contains("uploadvr.com")) text = desc
+                if (text.isBlank() && desc.length >= 40) { if (link.contains("uploadvr.com")) articleText = desc else text = desc }
             }
             if (cover.isBlank() || text.isBlank()) runCatching {
                 wikiSearch(title)?.let { (img, ex) ->
@@ -153,6 +153,7 @@ object Art {
                     if (text.isBlank()) text = ex
                 }
             }
+            if (text.isBlank()) text = articleText // Artikel-Anreißer als letzte Wahl
             val info = Info(cover, text, id)
             if (netOk) store(key, info) // Netzfehler: nicht merken, später neu versuchen
             info
